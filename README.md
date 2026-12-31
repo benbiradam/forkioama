@@ -6,6 +6,8 @@ A relief map for Minecraft 1.20.1 (Forge): the ground you have seen, as a model 
 
 *Drawn by the relief engine from made-up country, not a screenshot of the game.*
 
+**Status: first beta (0.9).** It builds against Forge 47.3.0 and its tests pass on every push, but it has hardly been played with yet, and not at all beside every version of the other map mods. If something is off, please [say so](https://github.com/benbiradam/forkioama/issues), with your `latest.log`.
+
 ## What it does
 
 - Shows the ground around you as a solid piece with hills, water, height lines and shadows. Works without any other map mod.
@@ -13,6 +15,10 @@ A relief map for Minecraft 1.20.1 (Forge): the ground you have seen, as a model 
 - With **JourneyMap** it also uses the map pictures that mod has saved, and shows its waypoints. With **Xaero's Minimap** it shows those waypoints. Both are only read, nothing of theirs is changed.
 - Pins of your own, the ground between you and a place from the side, and whether you could see it from where you stand.
 - Client side. A server does not need it and does not mind it.
+
+## Install
+
+Minecraft 1.20.1 with Forge 47 or newer. Take the jar from the [releases](https://github.com/benbiradam/forkioama/releases) and put it into `mods`.
 
 ## Keys
 
@@ -45,7 +51,7 @@ class TargetScreen extends DioramaScreen {
 }
 ```
 
-The mod may be packed into another one (Forge's jar-in-jar). When a player also has it on its own, Forge loads the newer one of the two, once.
+The mod may be packed into another one (Forge's jar-in-jar: `META-INF/jarjar/metadata.json`, group `io.github.benbiradam`, artifact `forkioama`). When a player also has it on its own, Forge loads the newer one of the two, once. What is in `api`, and the `protected` and `public` methods of `DioramaScreen`, keep working within 1.x.
 
 ## How it is drawn
 

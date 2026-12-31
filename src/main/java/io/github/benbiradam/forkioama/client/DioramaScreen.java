@@ -43,7 +43,7 @@ public class DioramaScreen extends Screen {
     private volatile Relief shown;
     private Relief spare = new Relief();
     private volatile Relief ready;
-    private boolean filling;
+    private volatile boolean filling;
     private long filledAt;
     private int askedX;
     private int askedZ;
@@ -174,8 +174,9 @@ public class DioramaScreen extends Screen {
         int far = Relief.N * step / 16;
         boolean other = shown == null || askedStep != step || Math.abs(centreX - askedX) > far || Math.abs(centreZ - askedZ) > far;
         boolean old = System.nanoTime() - filledAt > 2_000_000_000L; // new ground may have been seen meanwhile
-        if (filling || !other && !old) return;
+        if (filling || !old && (!other || shown == null && filledAt != 0)) return;
         filling = true;
+        filledAt = System.nanoTime();
         askedStep = step;
         askedX = Mth.floor(centreX);
         askedZ = Mth.floor(centreZ);
@@ -183,7 +184,10 @@ public class DioramaScreen extends Screen {
         into.shadows = Settings.SHADOWS.get();
         into.contours = Settings.CONTOURS.get();
         into.exaggeration = Settings.EXAGGERATION.get();
-        Ground.fill(into, askedX, askedZ, step, () -> ready = into);
+        Ground.fill(into, askedX, askedZ, step, good -> {
+            if (good) ready = into;
+            else filling = false; // asked again in two seconds
+        });
     }
 
     private void paint(GuiGraphics g) {

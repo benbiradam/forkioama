@@ -11,6 +11,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import it.unimi.dsi.fastutil.booleans.BooleanConsumer;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.core.BlockPos;
@@ -163,13 +165,17 @@ public final class Ground {
     /**
      * Fills a relief with the ground about a place and lights it, on the thread for files.
      *
-     * @param done called on that same thread when it is ready
+     * @param done called on that same thread when it is over; false when nothing came of it
      */
-    static void fill(Relief relief, int centreX, int centreZ, int step, Runnable done) {
+    static void fill(Relief relief, int centreX, int centreZ, int step, BooleanConsumer done) {
         Path at = folder;
-        if (at == null) return;
+        if (at == null || FILES.isShutdown()) {
+            done.accept(false);
+            return;
+        }
         ResourceKey<Level> where = dimension;
         FILES.execute(() -> {
+            boolean good = false;
             try {
                 relief.step = step;
                 relief.originX = Math.floorDiv(centreX, step) * step - Relief.N / 2 * step;
@@ -201,9 +207,11 @@ public final class Ground {
                     }
                 }
                 relief.light();
-                done.run();
+                good = true;
             } catch (RuntimeException e) {
                 Forkioama.LOG.error("The ground could not be put together", e);
+            } finally {
+                done.accept(good);
             }
         });
     }
@@ -228,6 +236,17 @@ public final class Ground {
                 });
                 if (all || over-- > 0) it.remove();
             }
+        }
+    }
+
+    /** The game ends: what is still to be written is written, but it does not take for ever. */
+    static void finish() {
+        close();
+        FILES.shutdown();
+        try {
+            if (!FILES.awaitTermination(10, TimeUnit.SECONDS)) Forkioama.LOG.warn("Some of the ground seen last could not be written");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

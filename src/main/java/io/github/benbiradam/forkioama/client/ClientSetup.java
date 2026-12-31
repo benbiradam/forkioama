@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.settings.KeyConflictContext;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.GameShuttingDownEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -27,6 +28,7 @@ public final class ClientSetup {
         MinecraftForge.EVENT_BUS.addListener((LevelEvent.Unload e) -> {
             if (e.getLevel().isClientSide()) Ground.close();
         });
+        MinecraftForge.EVENT_BUS.addListener((GameShuttingDownEvent e) -> Ground.finish());
         ForkioamaApi.addPins(OwnPins::all);
         ForkioamaApi.addPins(new JourneyMapPins());
         ForkioamaApi.addPins(new XaeroPins());
