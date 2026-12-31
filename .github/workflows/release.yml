@@ -1,6 +1,6 @@
 name: release
 
-# Actions > release > Run workflow: makes the tag and the release for the version that stands in gradle.properties, with all jars
+# Actions > release > Run workflow: makes the tag and the release for the version that stands in gradle.properties, with the jar
 on:
   workflow_dispatch:
 

@@ -1,0 +1,99 @@
+package io.github.benbiradam.forkioama.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.NativeImage;
+import io.github.benbiradam.forkioama.Forkioama;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.MaterialColor;
+
+/** What the game calls differently from version to version. */
+final class Game {
+    private Game() {}
+
+    static ResourceLocation id(String path) {
+        return new ResourceLocation(Forkioama.ID, path);
+    }
+
+    static Component words(String key) {
+        return new TranslatableComponent(key);
+    }
+
+    static KeyMapping key(int key) {
+        return new KeyMapping("key.forkioama.open", InputConstants.Type.KEYSYM, key, "key.categories.forkioama");
+    }
+
+    static Screen screen() {
+        return Minecraft.getInstance().screen;
+    }
+
+    static void open(Screen to) {
+        Minecraft.getInstance().setScreen(to);
+    }
+
+    /** minecraft:overworld and the like */
+    static String dimension(Level level) {
+        return level.dimension().location().toString();
+    }
+
+    static int bottom(LevelHeightAccessor level) {
+        return level.getMinBuildHeight();
+    }
+
+    static int chunkX(Entity e) {
+        return e.chunkPosition().x;
+    }
+
+    static int chunkZ(Entity e) {
+        return e.chunkPosition().z;
+    }
+
+    /** 0xAABBGGRR */
+    static int get(NativeImage image, int x, int y) {
+        return image.getPixelRGBA(x, y);
+    }
+
+    /** Null when this game does not know it. */
+    static Block block(String id) {
+        ResourceLocation at = ResourceLocation.tryParse(id);
+        return at == null || !Registry.BLOCK.containsKey(at) ? null : Registry.BLOCK.get(at);
+    }
+
+    /** Null when this world does not know it. */
+    static Biome biome(ClientLevel level, String id) {
+        ResourceLocation at = ResourceLocation.tryParse(id);
+        return at == null ? null : level.registryAccess().registryOrThrow(Registry.BIOME_REGISTRY).get(at);
+    }
+
+    /** Number of a block's colour on the game's paper maps; {@link Kind} has those that count here. */
+    static int kind(BlockState state, ClientLevel level, BlockPos at) {
+        return state.getMapColor(level, at).id;
+    }
+
+    static int kind(Block block) {
+        return block.defaultMaterialColor().id;
+    }
+
+    /** 0xRRGGBB */
+    static int colour(int kind) {
+        return MaterialColor.byId(kind).col;
+    }
+
+    /** What the biome, or the mod a block is from, puts on its picture; -1 for nothing. */
+    static int tint(BlockState state, ClientLevel level, BlockPos at, int index) {
+        return Minecraft.getInstance().getBlockColors().getColor(state, level, at, index);
+    }
+}

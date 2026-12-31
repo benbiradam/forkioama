@@ -1,0 +1,51 @@
+package io.github.benbiradam.forkioama.client;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** The pictures a block is made of. */
+final class Look {
+    /** A picture as namespace:path, and the number under which the game asks for its colour, -1 for none. */
+    record Side(String picture, int tint) {}
+
+    private Look() {}
+
+    /** Another object after the resource packs have been changed. */
+    static Object models() {
+        return Minecraft.getInstance().getModelManager().getMissingModel();
+    }
+
+    /** What one sees from above, or all of it when there is no top. */
+    static List<Side> above(BlockState state) {
+        BakedModel model = model(state);
+        List<BakedQuad> quads = model.getQuads(state, Direction.UP, new Random(42));
+        if (quads.isEmpty()) quads = model.getQuads(state, null, new Random(42));
+        List<Side> out = new ArrayList<>();
+        for (BakedQuad q : quads) out.add(new Side(q.getSprite().getName().toString(), q.isTinted() ? q.getTintIndex() : -1));
+        return out;
+    }
+
+    /** The one its crumbs have. */
+    static String crumbs(BlockState state) {
+        return model(state).getParticleIcon().getName().toString();
+    }
+
+    private static BakedModel model(BlockState state) {
+        return Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
+    }
+
+    /** Null when there is no such file. */
+    static InputStream open(String picture) throws IOException {
+        ResourceLocation at = ResourceLocation.tryParse(picture.replaceFirst(":", ":textures/") + ".png");
+        return at == null || !Minecraft.getInstance().getResourceManager().hasResource(at) ? null : Minecraft.getInstance().getResourceManager().getResource(at).getInputStream();
+    }
+}

@@ -1,0 +1,9 @@
+{
+  "pack": {
+    "description": "Forkioama",
+    "pack_format": 15,
+    "supported_formats": [8, 1000],
+    "min_format": 8,
+    "max_format": 1000
+  }
+}

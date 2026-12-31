@@ -1,6 +1,52 @@
-// The jars of all targets end up in build/jars
-tasks.register('jars') {
-    group = 'build'
-    dependsOn subprojects.findAll { it.name != 'core' }.collect { "$it.path:toJars" }
+plugins { id 'java' }
+
+version = mod_version
+java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
+repositories { mavenCentral() }
+
+sourceSets {
+    // what does not need the game, for the tests. All the rest is compiled by tool/, once for every line of tool/families.txt
+    main {
+        java.include '**/core/**'
+        resources.srcDirs = []
+    }
+    tool { java.srcDirs = ['tool/java'] }
 }
-tasks.register('clean', Delete) { delete layout.buildDirectory }
+
+dependencies {
+    toolImplementation 'org.ow2.asm:asm-commons:9.10.1'
+    toolImplementation 'com.google.code.gson:gson:2.11.0'
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.named('compileJava', JavaCompile) { options.release = 17 }
+tasks.named('test', Test) { useJUnitPlatform() }
+
+def everywhere = layout.buildDirectory.file("libs/forkioama-${mod_version}.jar")
+
+// gradle jar -Pgames=1.20.1,1.21.11 leaves the other versions out, for trying things. -Pcache=<folder> keeps the downloaded games somewhere else
+tasks.named('jar', Jar) { enabled = false }
+def make = tasks.register('everywhere', JavaExec) {
+    group = 'build'
+    description = 'The one jar for all versions and loaders'
+    classpath = sourceSets.tool.runtimeClasspath
+    mainClass = 'Everywhere'
+    javaLauncher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+    maxHeapSize = '4g'
+    args projectDir, project.findProperty('cache') ?: file('.games'), mod_version, everywhere.get().asFile
+    if (project.hasProperty('games')) args project.property('games').split(',')
+    inputs.files 'src/main', 'game', 'loader', 'tool', 'LICENSE'
+    inputs.property 'games', project.findProperty('games') ?: 'all'
+    outputs.file everywhere
+}
+tasks.named('assemble') { dependsOn make }
+
+// photo, thumbnail and logo, drawn by the relief engine itself
+tasks.register('pictures', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.benbiradam.forkioama.core.Pictures'
+    args file('docs'), file('src/main/resources')
+    systemProperty 'java.awt.headless', 'true'
+}

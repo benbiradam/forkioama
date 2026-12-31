@@ -2,7 +2,7 @@
 
 # Forkioama
 
-A relief map for Minecraft: the ground you have seen, as a model on a table. Turn it, tilt it, look behind the hills. For Forge, NeoForge and Fabric.
+A relief map for Minecraft: the ground you have seen, as a model on a table. Turn it, tilt it, look behind the hills. One jar for Forge, NeoForge and Fabric, from Minecraft 1.18.2 to 26.4.1.
 
 ![The relief engine drawing made-up country](docs/photo.png)
 
@@ -10,7 +10,7 @@ A relief map for Minecraft: the ground you have seen, as a model on a table. Tur
 
 Questions, ideas, pictures of your own world: [Discord](https://discord.gg/43WDT2afFk).
 
-**Status: beta (0.11).** Every jar is built and the tests run on every push, but it has hardly been played with yet: least of all on Fabric, on NeoForge and on 1.21. If something is off, please [say so](https://github.com/benbiradam/forkioama/issues), with your `latest.log`.
+**Status: beta (0.12).** The build looks up everything the mod uses in all 32 versions of the game, but it has hardly been played with yet, least of all with the oldest and the newest. If something is off, please [say so](https://github.com/benbiradam/forkioama/issues) or come to the Discord, with your `latest.log`.
 
 ## What it does
 
@@ -37,15 +37,15 @@ Their files are only read, never changed, and none of these mods has to be there
 
 ## Install
 
-Take the jar for your game from the [releases](https://github.com/benbiradam/forkioama/releases) and put it into `mods`.
+Take `forkioama-<version>.jar` from the [releases](https://github.com/benbiradam/forkioama/releases) and put it into `mods`. It is the same file for every game:
 
-| Minecraft | Forge | NeoForge | Fabric |
-|---|---|---|---|
-| 1.20.1 | `forge-1.20.1` (47 or newer) | `forge-1.20.1`, the same jar | `fabric-1.20.1` |
-| 1.21.1 | `forge-1.21.1` (52 or newer) | `neoforge-1.21.1` (21.1) | `fabric-1.21.1` |
-| 1.21.2 | there is no Forge for 1.21.2 | `neoforge-1.21.2` (21.2) | `fabric-1.21.2` |
+| | Minecraft |
+|---|---|
+| Fabric, Quilt | 1.18.2 to 26.4.1, with [Fabric API](https://modrinth.com/mod/fabric-api) |
+| Forge | 1.18.2 to 26.4.1, wherever there is a Forge |
+| NeoForge | 1.20.1 to 26.4.1 |
 
-Fabric also needs [Fabric API](https://modrinth.com/mod/fabric-api).
+Snapshots are left out. On Forge from 1.21.6 on, animals and vehicles are dots instead of figures.
 
 ## Keys
 
@@ -70,19 +70,21 @@ Settings are in `config/forkioama.properties`.
 ## For other mods
 
 ```java
-// pins of your own
+// pins of your own; the dimension is minecraft:overworld and the like
 ForkioamaApi.addPins(dimension -> List.of(new Pin("Base", 120, 71, -340, 0x4AA8E0, "My mod")));
 
 // a screen of your own on top of the map
 class TargetScreen extends DioramaScreen {
     @Override protected boolean onGround(int x, int y, int z, int button) { ... }
-    @Override protected void drawOver(GuiGraphics g, int mouseX, int mouseY, float partial) {
+    @Override protected void drawOver(Pen pen, int mouseX, int mouseY, float partial) {
         double[] at = screenAt(x, y, z); // a place in the world on the screen
     }
 }
 ```
 
-The mod may be packed into another one (jar-in-jar: `META-INF/jarjar/metadata.json`, group `io.github.benbiradam`, artifact `forkioama`). When a player also has it on its own, the newer one of the two is loaded, once. What is in `api`, and the `protected` and `public` methods of `DioramaScreen`, keep working within 1.x.
+`api` is the same for every game. The screens are in `io.github.benbiradam.forkioama.client` for Forge 1.20.1, and for the others in a package of their own, such as `io.github.benbiradam.forkioama.on.fabric_1_21_1.client`: the file `builds.txt` in the jar tells which is which.
+
+The mod may be packed into another one (jar-in-jar: `META-INF/jarjar/metadata.json`, group `io.github.benbiradam`, artifact `forkioama`). When a player also has it on its own, the newer one of the two is loaded, once. What is in `api`, and the `protected` and `public` parts of `DioramaScreen`, are meant to stay as they are from 1.0 on.
 
 ## How it is drawn
 
@@ -90,22 +92,16 @@ The mod may be packed into another one (jar-in-jar: `META-INF/jarjar/metadata.js
 
 ## Build
 
-Gradle 8.14 with JDK 17 and 21, then:
-
-```
-gradle jars                                    all of them, into build/jars
-gradle :fabric-1.21.1:toJars -Ponly=fabric-1.21.1   just one, which is much quicker
-gradle :core:test -Ponly=core                  the tests, without the game
-```
+Gradle 8.14 with JDK 21: `gradle build`. The first time it fetches 32 versions of the game from Mojang and the tables of names from Fabric and Forge (about 1.6 GB, kept in `.games`); after that the jar takes under a minute. `gradle everywhere -Pgames=1.20.1` makes one for a single version, `gradle test` needs no game at all.
 
 | folder | what is in it |
 |---|---|
-| `shared` | nearly everything: `core` (no Minecraft in it), `api`, `client` |
-| `game/<version>` | the few things that are called differently from version to version |
-| `loader/<loader>` | how Forge, NeoForge and Fabric start it, and how its jar is built |
-| `targets/<loader>-<version>` | one for each jar, with its version numbers |
+| `src` | nearly everything: `core` (no Minecraft in it), `api`, `client` |
+| `game/<version>` | the few things that are called differently, only what has changed since the version before |
+| `loader` | how Forge, NeoForge and Fabric start it, and what tells them about the mod |
+| `tool` | makes the jar: compiles the sources for each line of `families.txt`, looks for everything they use in all versions of the game, and writes each build with the names its loader needs |
 
-Every push is also built on GitHub, see *Actions*. The pictures in `docs` come out of the engine as well: `gradle :core:pictures -Ponly=core`.
+Every push is also built on GitHub, see *Actions*. The pictures in `docs` come out of the engine as well: `gradle pictures`.
 
 ## Help is welcome
 

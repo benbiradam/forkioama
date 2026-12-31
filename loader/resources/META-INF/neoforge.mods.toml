@@ -1,0 +1,26 @@
+# NeoForge since 1.20.5
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+issueTrackerURL="https://github.com/benbiradam/forkioama/issues"
+
+[[mods]]
+modId="forkioama"
+version="${version}"
+displayName="Forkioama"
+displayURL="https://github.com/benbiradam/forkioama"
+authors="Ezw1n"
+logoFile="forkioama.png"
+logoBlur=false
+description='''
+A relief map: the ground you have seen as a model on a table. Turn it, tilt it, look behind the hills. Key: F9.
+
+Discord: https://discord.gg/43WDT2afFk
+'''
+
+[[dependencies.forkioama]]
+modId="minecraft"
+type="required"
+versionRange="[${oldest},${newest}]"
+ordering="NONE"
+side="BOTH"
