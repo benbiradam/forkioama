@@ -1,9 +1,8 @@
 name: release
 
-# git tag v0.9.0 && git push origin v0.9.0
+# Actions > release > Run workflow: makes the tag and the release for the version that stands in gradle.properties
 on:
-  push:
-    tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -20,8 +19,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.8'
-      - name: The tag has to be the version of the mod
-        run: grep -qx "mod_version=${GITHUB_REF_NAME#v}" gradle.properties
       - name: Build and test
         run: |
           # the servers with the game's libraries sometimes ask to come back later
@@ -35,8 +32,9 @@ jobs:
         shell: bash -eo pipefail {0}
       - name: Release
         run: |
+          version=$(sed -n 's/^mod_version=//p' gradle.properties)
           pre=""
-          if [[ "$GITHUB_REF_NAME" == v0.* ]]; then pre="--prerelease"; fi
-          gh release create "$GITHUB_REF_NAME" build/libs/*.jar --title "Forkioama ${GITHUB_REF_NAME#v}" --generate-notes $pre
+          if [[ "$version" == 0.* ]]; then pre="--prerelease"; fi
+          gh release create "v$version" build/libs/*.jar --target "$GITHUB_SHA" --title "Forkioama $version" --generate-notes $pre
         env:
           GH_TOKEN: ${{ github.token }}
