@@ -1,0 +1,13 @@
+{
+  "key.categories.forkioama": "Forkioama",
+  "key.forkioama.open": "Open the relief map",
+  "screen.forkioama.title": "Relief map",
+  "screen.forkioama.loading": "Putting the ground together...",
+  "screen.forkioama.at": "X %s  Y %s  Z %s",
+  "screen.forkioama.at_unknown": "X %s  Z %s  (not seen yet)",
+  "screen.forkioama.distance": "%s m %s",
+  "screen.forkioama.seen": "Free line of sight",
+  "screen.forkioama.hidden": "Hidden behind the ground",
+  "screen.forkioama.copied": "Copied",
+  "screen.forkioama.not_ours": "This one belongs to %s"
+}

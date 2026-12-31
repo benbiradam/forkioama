@@ -1,0 +1,13 @@
+{
+  "key.categories.forkioama": "Forkioama",
+  "key.forkioama.open": "Kabartma haritayı aç",
+  "screen.forkioama.title": "Kabartma harita",
+  "screen.forkioama.loading": "Arazi hazırlanıyor...",
+  "screen.forkioama.at": "X %s  Y %s  Z %s",
+  "screen.forkioama.at_unknown": "X %s  Z %s  (henüz görülmedi)",
+  "screen.forkioama.distance": "%s m %s",
+  "screen.forkioama.seen": "Görüş hattı açık",
+  "screen.forkioama.hidden": "Arazinin arkasında kalıyor",
+  "screen.forkioama.copied": "Kopyalandı",
+  "screen.forkioama.not_ours": "Bu işaret %s modunun"
+}
