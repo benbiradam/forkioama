@@ -21,6 +21,9 @@ public final class Settings {
     static final Setting<Boolean> XAERO = yesNo("xaero", true, "Use what Xaero's World Map has saved, and show the waypoints of Xaero's Minimap");
     static final Setting<Boolean> SAVED_WORLD = yesNo("savedWorld", true, "In single player: also show the ground that is saved with the world but was not seen with this mod");
     static final Setting<Boolean> KEYS = yesNo("keys", true, "Show in a corner of the map what the keys do. F1 on the map changes it, too");
+    static final Setting<Boolean> MAP_BUTTON = yesNo("mapButton", true, "A button 3D on the map screens of JourneyMap and Xaero's World Map");
+    static final Setting<Boolean> ENTITIES = yesNo("entities", true, "Show animals, monsters, vehicles and whatever other mods add as small figures. E on the map changes it, too");
+    static final Setting<Boolean> TEXTURES = yesNo("textures", true, "Take the colour of the ground from the blocks' own pictures, also of other mods and resource packs");
     static final Setting<Boolean> OTHER_PLAYERS = yesNo("otherPlayers", true, "Show players the game itself shows you");
 
     private static Path file;

@@ -2,9 +2,12 @@ package io.github.benbiradam.forkioama;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.benbiradam.forkioama.client.ClientSetup;
+import io.github.benbiradam.forkioama.client.MapButton;
 import net.minecraft.client.KeyMapping;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.client.settings.KeyConflictContext;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.GameShuttingDownEvent;
@@ -32,6 +35,11 @@ public final class ForkioamaForge {
                 if (e.phase == TickEvent.Phase.END) ClientSetup.tick();
             });
             MinecraftForge.EVENT_BUS.addListener((GameShuttingDownEvent e) -> ClientSetup.stop());
+            MinecraftForge.EVENT_BUS.addListener((ScreenEvent.Render.Post e) -> MapButton.drawn(e.getScreen(), e.getGuiGraphics(), e.getMouseX(), e.getMouseY()));
+            MinecraftForge.EVENT_BUS.addListener((ScreenEvent.MouseButtonPressed.Pre e) -> {
+                if (MapButton.clicked(e.getScreen(), e.getMouseX(), e.getMouseY(), e.getButton())) e.setCanceled(true);
+            });
+            FMLJavaModLoadingContext.get().getModEventBus().addListener((RegisterClientReloadListenersEvent e) -> e.registerReloadListener(ClientSetup.PICTURES));
         }
     }
 }

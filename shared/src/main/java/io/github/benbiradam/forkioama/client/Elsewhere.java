@@ -122,11 +122,11 @@ final class Elsewhere {
                 int deep = m.top[i] - y;
                 MapColor over = m.over[i] < 0 ? MapColor.NONE : kind(m.blocks.get(m.over[i]));
                 if (over != MapColor.NONE) {
-                    r.add(x, z, m.top[i], colour(over, biome, x, z, deep - 1));
+                    r.add(x, z, m.top[i], colour(m.blocks.get(m.over[i]), over, biome, x, z, deep - 1));
                     continue;
                 }
                 MapColor kind = kind(m.blocks.get(m.block[i]));
-                if (kind != MapColor.NONE) r.add(x, z, y, colour(kind, biome, x, z, 0));
+                if (kind != MapColor.NONE) r.add(x, z, y, colour(m.blocks.get(m.block[i]), kind, biome, x, z, 0));
             }
         }
     }
@@ -153,7 +153,7 @@ final class Elsewhere {
                     if (kind == MapColor.NONE) continue;
                     int deep = 0;
                     if (kind == MapColor.WATER) while (deep < 12 && kind(c.block(x, y - deep - 1, z)) == MapColor.WATER) deep++;
-                    r.add(x0 + x, z0 + z, y, colour(kind, c.biome(x, y, z), x0 + x, z0 + z, deep));
+                    r.add(x0 + x, z0 + z, y, colour(c.block(x, y, z), kind, c.biome(x, y, z), x0 + x, z0 + z, deep));
                 }
             }
         } catch (IOException | RuntimeException beingWritten) {
@@ -168,12 +168,24 @@ final class Elsewhere {
     // ---- colours --------------------------------------------------------------------------------------------------------------------------
 
     /** A block nobody knows any more, from a mod that is gone, is stone. */
-    private MapColor kind(String block) {
-        return blocks.computeIfAbsent(block, b -> Optional.ofNullable(Game.block(b))).map(Block::defaultMapColor).orElse(MapColor.STONE);
+    /** As it says itself; a full block that says nothing counts as stone, its picture gives the colour. */
+    private static MapColor kind(Block b) {
+        MapColor said = b.defaultMapColor();
+        return said == MapColor.NONE && Ground.solid(b.defaultBlockState()) ? MapColor.STONE : said;
     }
 
-    private int colour(MapColor kind, String biomeName, int x, int z, int deep) {
+    private MapColor kind(String block) {
+        return blocks.computeIfAbsent(block, b -> Optional.ofNullable(Game.block(b))).map(Elsewhere::kind).orElse(MapColor.STONE);
+    }
+
+    private int colour(String block, MapColor kind, String biomeName, int x, int z, int deep) {
         Biome biome = biomeName == null ? null : biomes.computeIfAbsent(biomeName, b -> Optional.ofNullable(Game.biome(level, b))).orElse(null);
+        Block known = kind == MapColor.WATER ? null : blocks.computeIfAbsent(block, b -> Optional.ofNullable(Game.block(b))).orElse(null);
+        if (known != null) {
+            boolean leaves = kind == MapColor.PLANT; // foliage and grass have colours of their own in every biome
+            int own = Ground.painted(known.defaultBlockState(), biome == null ? leaves ? 0x59AE30 : 0x7CBD6B : leaves ? biome.getFoliageColor() : biome.getGrassColor(x, z));
+            if (own != -1) return own;
+        }
         return Ground.colour(kind, kind != MapColor.WATER && kind != MapColor.GRASS && kind != MapColor.PLANT || biome == null ? kind.col
                 : kind == MapColor.WATER ? biome.getWaterColor() : kind == MapColor.GRASS ? biome.getGrassColor(x, z) : biome.getFoliageColor(), deep, biome != null);
     }

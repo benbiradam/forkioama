@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
@@ -17,6 +18,7 @@ import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 
@@ -69,8 +71,24 @@ public class DioramaScreen extends MapScreen {
     private String told = "";
     private long toldAt;
 
+    private final Figures figures = new Figures(this);
+    private Screen flat; // the map of another mod one has come from
+
     public DioramaScreen() {
         this(Component.translatable("screen.forkioama.title"));
+    }
+
+    /**
+     * The same place as on another map, with a way back to it.
+     *
+     * @param across points of the screen to a block there, 0 when it is not known
+     */
+    public DioramaScreen(Screen flat, double x, double z, double across) {
+        this();
+        this.flat = flat;
+        centreX = x;
+        centreZ = z;
+        if (across > 0) scale = Mth.clamp(across, 0.11, 9);
     }
 
     protected DioramaScreen(Component title) {
@@ -138,6 +156,10 @@ public class DioramaScreen extends MapScreen {
     public final int heightAt(double x, double z) {
         Relief r = shown;
         return r == null ? Relief.UNKNOWN : r.heightAt(x, z);
+    }
+
+    double middle() {
+        return Double.isNaN(middle) ? 64 : middle;
     }
 
     /** Puts a place into the middle. */
@@ -256,6 +278,19 @@ public class DioramaScreen extends MapScreen {
         dirty = true;
     }
 
+    /** Back to the flat map, at the place one has come to. */
+    private void flat() {
+        Screen to = flat;
+        Minecraft.getInstance().setScreen(to);
+        MapButton.lookAt(to, centreX, centreZ);
+    }
+
+    @Override
+    public void onClose() {
+        if (flat == null) super.onClose();
+        else flat();
+    }
+
     @Override
     public boolean isPauseScreen() {
         return false;
@@ -267,6 +302,7 @@ public class DioramaScreen extends MapScreen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partial) {
         paint(g);
         if (shown != null) {
+            figures.draw(g, partial);
             people(g, partial);
             if (pinsIn-- <= 0) {
                 pins = pins();
@@ -278,10 +314,12 @@ public class DioramaScreen extends MapScreen {
             drawOver(g, mouseX, mouseY, partial);
             rose(g);
             bar(g);
+            if (flat != null) MapButton.draw(g, this, flat, "2D", MapButton.over(this, flat, mouseX, mouseY));
             int[] at = groundAt(mouseX, mouseY);
+            Entity who = over == null ? figures.at(mouseX, mouseY) : null;
             if (profile && at != null) profile(g, at);
             if (Settings.KEYS.get() && getClass() == DioramaScreen.class) keys(g); // screens built on this one have keys of their own
-            String line = System.nanoTime() - toldAt < 2_500_000_000L ? told : over != null ? describe(over) : at == null ? "" : describe(at[0], at[1], at[2]);
+            String line = System.nanoTime() - toldAt < 2_500_000_000L ? told : over != null ? describe(over) : who != null ? Figures.describe(who) : at == null ? "" : describe(at[0], at[1], at[2]);
             if (!line.isEmpty()) {
                 int w = font.width(line);
                 g.fill((width - w) / 2 - 4, tall() - 19, (width + w) / 2 + 4, tall() - 6, 0xA0000000);
@@ -300,7 +338,7 @@ public class DioramaScreen extends MapScreen {
         return p.name() + "   " + I18nText.of("screen.forkioama.distance", Math.round(Math.hypot(dx, dz)), compass(dx, dz)) + "   " + p.source();
     }
 
-    private static final String[] KEYS = {"drag", "right_drag", "wheel", "click", "del", "tab", "p", "h", "c", "r", "space", "f1"};
+    private static final String[] KEYS = {"drag", "right_drag", "wheel", "click", "del", "tab", "e", "p", "h", "c", "r", "space", "f1"};
 
     /** What can be done here, in the upper left corner. */
     private void keys(GuiGraphics g) {
@@ -393,6 +431,7 @@ public class DioramaScreen extends MapScreen {
                 double[] q = screenAt(at.x - Math.sin(look) * i / scale, at.y, at.z + Math.cos(look) * i / scale);
                 g.fill((int) Math.round(q[0]), (int) Math.round(q[1]), (int) Math.round(q[0]) + 1, (int) Math.round(q[1]) + 1, 0xFFFFFFFF);
             }
+            y -= figures.tall(p);
             g.fill(x, y - 8, x + 1, y, 0xFF101010);
             g.fill(x - 5, y - 18, x + 6, y - 7, p == mc.player ? 0xFFFFFFFF : 0xFF101010);
             Game.face(g, p, x - 4, y - 17, 9);
@@ -403,7 +442,7 @@ public class DioramaScreen extends MapScreen {
     /** North, always, in the upper right corner. */
     private void rose(GuiGraphics g) {
         int x = width - 24;
-        int y = 26;
+        int y = flat == null || MapButton.top(flat) > 50 ? 26 : 50;
         double c = Math.cos(yaw);
         double s = Math.sin(yaw);
         double flat = Math.sin(tilt);
@@ -477,6 +516,10 @@ public class DioramaScreen extends MapScreen {
     @Override
     public boolean mouseClicked(double x, double y, int button) {
         if (super.mouseClicked(x, y, button)) return true;
+        if (flat != null && button == 0 && MapButton.over(this, flat, x, y)) {
+            flat();
+            return true;
+        }
         pressedX = x;
         pressedY = y;
         dragged = false;
@@ -538,6 +581,7 @@ public class DioramaScreen extends MapScreen {
             case GLFW.GLFW_KEY_R -> yaw = 0;
             case GLFW.GLFW_KEY_H -> profile = !profile;
             case GLFW.GLFW_KEY_P -> bare = !bare;
+            case GLFW.GLFW_KEY_E -> Settings.ENTITIES.set(!Settings.ENTITIES.get());
             case GLFW.GLFW_KEY_TAB -> visit((mods & GLFW.GLFW_MOD_SHIFT) != 0);
             case GLFW.GLFW_KEY_W, GLFW.GLFW_KEY_UP -> move(0, 1);
             case GLFW.GLFW_KEY_S, GLFW.GLFW_KEY_DOWN -> move(0, -1);

@@ -2,6 +2,9 @@
 **Forkioama shows the ground you have seen as a model on a table.** Turn it, tilt it, look behind the hills.
 
 - Hills, water, height lines and shadows, drawn from the ground around you. No other map mod is needed.
+- Blocks have the colour of their own pictures: other mods and resource packs look right, too.
+- Animals, monsters, players, vehicles and whatever other mods add stand on it as small figures.
+- A **3D** button on the map screens of JourneyMap and Xaero's World Map opens the same place in relief, **2D** goes back.
 - It remembers where you have been, for every world and dimension.
 - **JourneyMap** (5 and 6): shows its waypoints and uses its map where you have not been with this mod.
 - **Xaero's Minimap:** shows its waypoints. **Xaero's World Map:** what you have explored with it on a server is there at once, with real heights.
@@ -10,7 +13,7 @@
 - Pins of your own, and the ground between you and a place from the side: could you see it from where you stand?
 - Client side. A server does not need it.
 
-**Keys:** `F9` opens and closes it. Drag to move, right drag to turn and tilt, wheel to see more or less, click for a pin, `Tab` for the next pin, `H` for the side view, `C` copies the coordinates, `R` north up, `Space` back to yourself. `F9` can be changed under Controls.
+**Keys:** `F9` opens and closes it. Drag to move, right drag to turn and tilt, wheel to see more or less, click for a pin, `Tab` for the next pin, `E` for animals and vehicles on or off, `H` for the side view, `C` copies the coordinates, `R` north up, `Space` back to yourself. `F9` can be changed under Controls.
 
 **This is a beta.** It builds and passes its tests, but it has hardly been played with yet. If something is off, please say so on Discord or on GitHub, with your `latest.log`.
 

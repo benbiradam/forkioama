@@ -5,12 +5,17 @@ import java.nio.file.Path;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 
 /** Everything that happens on the player's side. The loaders (Forge, NeoForge, Fabric) only tell when: at the start, every tick, and when the game ends. */
 public final class ClientSetup {
     /** The game calls it F9 unless the player has chosen something else. */
     static KeyMapping open;
     private static ClientLevel in;
+
+    /** Whoever changes the resource pack gets other colours. Forge and NeoForge ask for one of these. */
+    public static final ResourceManagerReloadListener PICTURES = manager -> Skin.forget();
+    private static Object models;
 
     private ClientSetup() {}
 
@@ -29,6 +34,11 @@ public final class ClientSetup {
     /** At the end of every tick, in a world or not. */
     public static void tick() {
         Minecraft mc = Minecraft.getInstance();
+        Object now = mc.getModelManager().getMissingModel(); // Fabric: a new one after every change of the resource packs
+        if (models != now) {
+            models = now;
+            Skin.forget();
+        }
         if (mc.level != in) { // another world, another dimension, or none
             Ground.close();
             in = mc.level;

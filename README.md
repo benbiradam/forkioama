@@ -10,12 +10,14 @@ A relief map for Minecraft: the ground you have seen, as a model on a table. Tur
 
 Questions, ideas, pictures of your own world: [Discord](https://discord.gg/43WDT2afFk).
 
-**Status: beta (0.10).** Every jar is built and the tests run on every push, but it has hardly been played with yet: least of all on Fabric, on NeoForge and on 1.21. If something is off, please [say so](https://github.com/benbiradam/forkioama/issues), with your `latest.log`.
+**Status: beta (0.11).** Every jar is built and the tests run on every push, but it has hardly been played with yet: least of all on Fabric, on NeoForge and on 1.21. If something is off, please [say so](https://github.com/benbiradam/forkioama/issues), with your `latest.log`.
 
 ## What it does
 
 - Shows the ground around you as a solid piece with hills, water, height lines and shadows. Works without any other map mod.
 - Remembers where you have been, for every world and dimension, in the folder `forkioama` of the game.
+- Blocks have the colour of their own pictures, so those of other mods and of your resource pack look right, too.
+- Animals, monsters, players, vehicles and whatever other mods add stand on it as small figures, each drawn by its own renderer.
 - Works together with **JourneyMap** and **Xaero's** mods, see below.
 - In single player it also shows the ground that is saved with the world.
 - Pins of your own, the ground between you and a place from the side, and whether you could see it from where you stand.
@@ -28,6 +30,8 @@ Questions, ideas, pictures of your own world: [Discord](https://discord.gg/43WDT
 | JourneyMap 5 and 6 | waypoints; the day map, laid flat because it has no heights, where nothing better is known | `journeymap/data` |
 | Xaero's Minimap | waypoints, with their colours and the places where you died | `xaero/minimap` |
 | Xaero's World Map | the ground with its real heights, water and biomes, on servers | `xaero/world-map` |
+
+A **3D** button on the map screens of JourneyMap and Xaero's World Map opens the same place in relief, **2D** goes back to where you have come to.
 
 Their files are only read, never changed, and none of these mods has to be there. Ground you have seen with Forkioama itself comes first, then Xaero's, then the saved world, then JourneyMap's picture. Each of them can be switched off in the settings.
 
@@ -54,6 +58,7 @@ Fabric also needs [Fabric API](https://modrinth.com/mod/fabric-api).
 | Click | put a pin there |
 | `Del` over a pin | take it away |
 | `Tab` | the next pin or waypoint, the nearest first; with `Shift` back |
+| `E` | animals, vehicles and the rest on or off |
 | `P` | pins on or off |
 | `H` | the ground between you and the mouse, from the side |
 | `C` | copy the coordinates under the mouse |

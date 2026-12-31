@@ -139,12 +139,12 @@ public final class Ground {
                 int bottom = Game.bottom(level);
                 BlockState state = chunk.getBlockState(p.set(x, y, z));
                 MapColor kind = state.getMapColor(level, p);
-                while (kind == MapColor.NONE && y > bottom) { // glass, torches: what is under them
+                while (kind == MapColor.NONE && !solid(state) && y > bottom) { // glass, torches: what is under them
                     state = chunk.getBlockState(p.set(x, --y, z));
                     kind = state.getMapColor(level, p);
                 }
-                if (kind == MapColor.NONE) continue;
-                r.set(x, z, y, colour(level, chunk, p, kind, x, y, z));
+                if (kind == MapColor.NONE && !solid(state)) continue;
+                r.set(x, z, y, colour(level, chunk, p, state, kind, x, y, z));
             }
         }
     }
@@ -158,12 +158,29 @@ public final class Ground {
         return y;
     }
 
-    private static int colour(ClientLevel level, LevelChunk chunk, BlockPos.MutableBlockPos p, MapColor kind, int x, int y, int z) {
+    /** A block of another mod that has forgotten to say which colour it has on a map, but fills its place. */
+    static boolean solid(BlockState state) {
+        if (state.isAir() || !state.canOcclude()) return false;
+        Skin skin = Skin.of(state);
+        return skin != null && skin.cover() > 0.6;
+    }
+
+    /** From the block's own picture, or -1 when there is none or it is not wanted. */
+    static int painted(BlockState state, int biome) {
+        if (!Settings.TEXTURES.get() || !state.getFluidState().isEmpty()) return -1;
+        Skin skin = Skin.of(state);
+        return skin == null ? -1 : Relief.shade(skin.with(skin.tint() < 0 || biome == -1 ? 0xFFFFFF : biome), 1);
+    }
+
+    private static int colour(ClientLevel level, LevelChunk chunk, BlockPos.MutableBlockPos p, BlockState state, MapColor kind, int x, int y, int z) {
         if (kind == MapColor.WATER) {
             int deep = 0;
             while (deep < 12 && !chunk.getBlockState(p.set(x, y - deep - 1, z)).getFluidState().isEmpty()) deep++;
             return colour(kind, level.getBlockTint(p.set(x, y, z), BiomeColors.WATER_COLOR_RESOLVER), deep, true);
         }
+        Skin skin = Settings.TEXTURES.get() ? Skin.of(state) : null;
+        int own = skin == null ? -1 : painted(state, skin.tint() < 0 ? -1 : Minecraft.getInstance().getBlockColors().getColor(state, level, p.set(x, y, z), skin.tint()));
+        if (own != -1) return own;
         int tint = kind == MapColor.GRASS ? level.getBlockTint(p.set(x, y, z), BiomeColors.GRASS_COLOR_RESOLVER) : kind == MapColor.PLANT ? level.getBlockTint(p.set(x, y, z), BiomeColors.FOLIAGE_COLOR_RESOLVER) : kind.col;
         return colour(kind, tint, 0, true);
     }
