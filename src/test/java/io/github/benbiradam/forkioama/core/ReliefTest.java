@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
@@ -140,5 +141,48 @@ class ReliefTest {
         Files.write(file, new byte[] {1, 2, 3});
         assertEquals(Relief.UNKNOWN, Region.load(file).height(-1, -1));
         assertArrayEquals(new byte[] {1, 2, 3}, Files.readAllBytes(file));
+    }
+
+    @Test
+    void groundWithoutHeightsGoesOnFromWhatIsKnown() {
+        Relief r = new Relief();
+        for (int i = 0; i < Relief.N * Relief.N; i++) {
+            boolean known = i % Relief.N < 128;
+            r.height[i] = known ? 100 : 62;
+            r.colour[i] = i / Relief.N < 128 ? 0x6E9A48 : 0x3050C0;
+            r.guessed[i] = !known;
+        }
+        r.settle(62);
+        assertEquals(100, r.height[10 * Relief.N + 5]);
+        assertEquals(100, r.height[10 * Relief.N + 200]);
+        assertEquals(62, r.height[200 * Relief.N + 200], "water does not climb hills");
+        assertTrue(r.guessedAt(200, 10));
+        assertFalse(r.guessedAt(5, 10));
+    }
+
+    @Test
+    void aSlopeIsCarriedOnSoftly() {
+        Relief r = new Relief();
+        for (int i = 0; i < Relief.N * Relief.N; i++) {
+            int x = i % Relief.N;
+            r.guessed[i] = x > 100 && x < 156;
+            r.height[i] = r.guessed[i] ? 62 : x <= 100 ? 70 : 90;
+            r.colour[i] = 0x6E9A48;
+        }
+        r.settle(62);
+        int most = 0;
+        for (int x = 1; x < Relief.N; x++) most = Math.max(most, Math.abs(r.height[128 * Relief.N + x] - r.height[128 * Relief.N + x - 1]));
+        assertTrue(most <= 6, "a step of " + most);
+    }
+
+    @Test
+    void aRegionFromFarAway() {
+        Region r = new Region();
+        r.set(4, 4, 77, 0x123456);
+        Rough q = Rough.of(r);
+        assertEquals(77, q.height(7, 0));
+        assertEquals(0x123456, q.colour(0, 7));
+        assertEquals(Relief.UNKNOWN, q.height(8, 0));
+        assertSame(Rough.EMPTY, Rough.of(new Region()));
     }
 }

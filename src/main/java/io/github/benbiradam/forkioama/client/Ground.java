@@ -3,15 +3,20 @@ package io.github.benbiradam.forkioama.client;
 import io.github.benbiradam.forkioama.Forkioama;
 import io.github.benbiradam.forkioama.core.Region;
 import io.github.benbiradam.forkioama.core.Relief;
+import io.github.benbiradam.forkioama.core.Rough;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -42,6 +47,8 @@ public final class Ground {
     private static ClientLevel looked;
     private static volatile Path folder;
     private static final Map<Long, Region> REGIONS = new LinkedHashMap<>(64, 0.75f, true);
+    private static final Map<Long, Rough> ROUGH = new HashMap<>(); // with REGIONS as their lock
+    private static final Set<Long> ASKED = Collections.synchronizedSet(new HashSet<>()); // regions everybody else has been asked about
     private static final Map<Long, Integer> LOOKED = new HashMap<>();
     private static int ticks;
     private static int ring;
@@ -49,6 +56,9 @@ public final class Ground {
     private static Elsewhere elsewhere;
     /** There is more to be known of the piece asked for last: ask for it again. */
     static volatile boolean unfinished;
+
+    /** Somebody looks at the map: loaded ground is looked at more often. */
+    static volatile long watched;
 
     private Ground() {}
 
@@ -75,6 +85,23 @@ public final class Ground {
         }
     }
 
+    /** Region of a block for a map that shows eight blocks or more as one point: without filling the memory with whole ones. Only on the thread for files. */
+    private static Rough rough(Path folder, int blockX, int blockZ) {
+        long key = key(Math.floorDiv(blockX, Region.SIZE), Math.floorDiv(blockZ, Region.SIZE));
+        Region live;
+        synchronized (REGIONS) {
+            live = REGIONS.get(key);
+            Rough known = live == null ? ROUGH.get(key) : null;
+            if (known != null) return known;
+        }
+        if (live != null) return Rough.of(live);
+        Rough made = Rough.of(Region.load(file(folder, key)));
+        synchronized (REGIONS) {
+            if (folder == Ground.folder) ROUGH.put(key, made);
+        }
+        return made;
+    }
+
     static void tick(ClientLevel level, Player player) {
         if (looked != level) {
             close();
@@ -83,7 +110,10 @@ public final class Ground {
             folder = Worlds.folder(dimension);
         }
         ticks++;
-        int budget = Settings.CHUNKS_A_TICK.get();
+        boolean open = System.nanoTime() - watched < 500_000_000L;
+        int again = open ? 60 : AGAIN;
+        int budget = Settings.CHUNKS_A_TICK.get() * (open ? 5 : 1);
+        int widest = Math.max(4, Math.min(64, Game.view()));
         int px = Game.chunkX(player);
         int pz = Game.chunkZ(player);
         for (int tries = 0; budget > 0 && tries < 64; tries++) {
@@ -99,10 +129,10 @@ public final class Ground {
             }
             if (++place >= Math.max(1, side * 4)) {
                 place = 0;
-                if (++ring > 16) ring = 0;
+                if (++ring > widest) ring = 0;
             }
             Integer before = LOOKED.get(key(x, z));
-            if (before != null && ticks - before < AGAIN || !level.hasChunk(x, z)) continue;
+            if (before != null && ticks - before < again || !level.hasChunk(x, z)) continue;
             LOOKED.put(key(x, z), ticks);
             look(level, level.getChunk(x, z));
             budget--;
@@ -213,16 +243,20 @@ public final class Ground {
             boolean good = false;
             try {
                 relief.step = step;
+                boolean far = step >= Rough.STEP;
+                Arrays.fill(relief.guessed, false);
                 relief.originX = Math.floorDiv(centreX, step) * step - Relief.N / 2 * step;
                 relief.originZ = Math.floorDiv(centreZ, step) * step - Relief.N / 2 * step;
                 JourneyMapTiles tiles = Settings.JOURNEYMAP.get() ? JourneyMapTiles.of(where) : null;
-                int sea = 63;
+                int sea = 62;
+                if (tiles != null) tiles.begin(first ? 300_000_000L : 900_000_000L);
                 unfinished = others != null && others.any() && !ask(others, at, relief, first ? 400_000_000L : 1_200_000_000L);
                 // region by region, so that none is loaded twice
                 int cells = Math.max(1, Region.SIZE / step);
                 for (int bz = 0; bz < Relief.N; bz += cells - Math.floorMod((relief.originZ + bz * step) / step, cells)) {
                     for (int bx = 0; bx < Relief.N; bx += cells - Math.floorMod((relief.originX + bx * step) / step, cells)) {
-                        Region r = region(at, relief.originX + bx * step, relief.originZ + bz * step);
+                        Region r = far ? null : region(at, relief.originX + bx * step, relief.originZ + bz * step);
+                        Rough q = far ? rough(at, relief.originX + bx * step, relief.originZ + bz * step) : null;
                         int ex = Math.min(Relief.N, bx + cells - Math.floorMod((relief.originX + bx * step) / step, cells));
                         int ez = Math.min(Relief.N, bz + cells - Math.floorMod((relief.originZ + bz * step) / step, cells));
                         for (int z = bz; z < ez; z++) {
@@ -230,18 +264,21 @@ public final class Ground {
                                 int wx = relief.originX + x * step + step / 2;
                                 int wz = relief.originZ + z * step + step / 2;
                                 int i = z * Relief.N + x;
-                                int y = r.height(wx, wz);
+                                int y = far ? q.height(wx, wz) : r.height(wx, wz);
                                 relief.height[i] = y;
-                                relief.colour[i] = r.colour(wx, wz);
+                                relief.colour[i] = far ? q.colour(wx, wz) : r.colour(wx, wz);
                                 if (y != Relief.UNKNOWN || tiles == null) continue;
-                                int c = tiles.colour(wx, wz);
+                                int c = far ? tiles.rough(wx, wz) : tiles.colour(wx, wz);
                                 if (c < 0) continue;
-                                relief.height[i] = sea; // JourneyMap's picture has no heights: it lies flat
+                                relief.height[i] = sea; // JourneyMap's picture has no heights: they are carried on from the ground about it
+                                relief.guessed[i] = true;
                                 relief.colour[i] = c;
                             }
                         }
                     }
                 }
+                if (tiles != null && tiles.late()) unfinished = true;
+                relief.settle(sea);
                 relief.light();
                 good = true;
             } catch (RuntimeException e) {
@@ -268,11 +305,17 @@ public final class Ground {
         double mz = relief.originZ + (blocks - Region.SIZE) / 2.0;
         corners.sort(Comparator.comparingDouble(c -> Math.hypot(c[0] - mx, c[1] - mz)));
         for (int[] c : corners) {
-            Region r = region(at, c[0], c[1]);
-            if (r.asked) continue;
+            long key = key(Math.floorDiv(c[0], Region.SIZE), Math.floorDiv(c[1], Region.SIZE));
+            if (ASKED.contains(key)) continue;
             if (System.nanoTime() > until || at != folder) return false;
-            r.asked = true;
-            others.add(r, c[0], c[1]);
+            ASKED.add(key);
+            others.add(region(at, c[0], c[1]), c[0], c[1]);
+            boolean many;
+            synchronized (REGIONS) {
+                ROUGH.remove(key);
+                many = REGIONS.size() > KEPT * 2;
+            }
+            if (many) save(false);
         }
         return true;
     }
@@ -282,6 +325,7 @@ public final class Ground {
         Path at = folder;
         boolean write = Settings.REMEMBER.get();
         synchronized (REGIONS) {
+            if (all) ROUGH.clear();
             Iterator<Map.Entry<Long, Region>> it = REGIONS.entrySet().iterator();
             int over = REGIONS.size() - KEPT;
             while (it.hasNext()) { // the ones not used for longest come first
@@ -295,7 +339,12 @@ public final class Ground {
                         Forkioama.LOG.warn("Could not write {}", file, x);
                     }
                 });
-                if (all || over-- > 0) it.remove();
+                if (!all && over-- <= 0) continue;
+                if (!all) {
+                    ROUGH.put(e.getKey(), Rough.of(r));
+                    if (!write) ASKED.remove(e.getKey()); // nobody has written it down
+                }
+                it.remove();
             }
         }
     }
@@ -315,6 +364,7 @@ public final class Ground {
     static void close() {
         save(true);
         LOOKED.clear();
+        ASKED.clear();
         dimension = null;
         looked = null;
         folder = null;

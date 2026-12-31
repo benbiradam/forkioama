@@ -31,6 +31,18 @@ final class JourneyMapTiles {
         }
     };
 
+    /** The same seen from far away: one point for eight blocks, and when its file was written. */
+    private record Small(int[] points, long time) {}
+
+    private final Map<Long, Small> small = new LinkedHashMap<>(64, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Long, Small> eldest) {
+            return size() > 4096;
+        }
+    };
+    private long until; // no new files after this moment
+    private boolean late;
+
     private JourneyMapTiles(Path folder) {
         this.folder = folder;
     }
@@ -71,6 +83,38 @@ final class JourneyMapTiles {
             }
         }
         return null;
+    }
+
+    /** From now on this many nanoseconds may go into reading pictures for {@link #rough}. */
+    void begin(long nanos) {
+        until = System.nanoTime() + nanos;
+        late = false;
+    }
+
+    /** Was there something left to read? */
+    boolean late() {
+        return late;
+    }
+
+    /** As {@link #colour}, for a map that shows eight blocks or more as one point. */
+    int rough(int x, int z) {
+        int rx = Math.floorDiv(x, SIZE);
+        int rz = Math.floorDiv(z, SIZE);
+        long key = (long) rx << 32 | rz & 0xFFFFFFFFL;
+        Small s = small.get(key);
+        if (s == null || System.nanoTime() > s.time + 30_000_000_000L) {
+            if (System.nanoTime() > until) {
+                late |= s == null;
+                if (s == null) return -1;
+            } else {
+                int[] whole = read(folder.resolve(rx + "," + rz + ".png"));
+                int[] points = new int[whole.length / 64];
+                for (int i = 0; i < points.length; i++) points[i] = whole[(i / 64 * 8 + 4) * SIZE + i % 64 * 8 + 4];
+                s = new Small(points, System.nanoTime());
+                small.put(key, s);
+            }
+        }
+        return s.points.length == 0 ? -1 : s.points[Math.floorMod(z, SIZE) / 8 * 64 + Math.floorMod(x, SIZE) / 8];
     }
 
     /** 0xRRGGBB, or -1 where the picture is empty. */

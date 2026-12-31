@@ -10,6 +10,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
@@ -19,6 +22,7 @@ import net.minecraft.world.phys.Vec3;
  */
 final class Figures {
     private static final double PLAYER = 14; // points on the screen from which on one sees more of a player than his face
+    private static final double LEAST = 5; // under this one could not tell what it is: a dot
     private static final Set<EntityType<?>> DOTS = new HashSet<>();
 
     /** One of them on the screen: its feet, and how high it stands there. */
@@ -26,12 +30,14 @@ final class Figures {
 
     private final DioramaScreen map;
     private List<Figure> shown = List.of();
+    private final List<Figure> dots = new ArrayList<>();
 
     Figures(DioramaScreen map) {
         this.map = map;
     }
 
     void draw(Pen pen, float partial) {
+        dots.clear();
         Minecraft mc = Minecraft.getInstance();
         List<Figure> all = new ArrayList<>();
         if (mc.level == null || mc.player == null || !Settings.ENTITIES.get()) {
@@ -49,37 +55,46 @@ final class Figures {
             Vec3 at = e.getPosition(partial);
             double[] s = map.screenAt(at.x, at.y, at.z);
             if (s == null || s[0] < -60 || s[1] < -60 || s[0] > map.width + 60 || s[1] > map.height + 60) continue;
-            double tall = Math.max(e.getBbHeight() * cos + e.getBbWidth() * sin, 0.2) * map.scale;
+            double tall = Math.max(e.getBbHeight() * cos + e.getBbWidth() * sin, 0.2) * map.scale; // as large as the ground it stands on, always
             if (e instanceof Player && tall < PLAYER) continue; // his face says more
-            if (hidden(at.x, at.y + e.getBbHeight() * 0.6, at.z, sin, cos)) continue;
-            double shownTall = Math.max(tall, small ? 3 : 9);
-            all.add(new Figure(e, s[0], s[1], shownTall, near(at.x, at.y, at.z, sin, cos), (float) (map.scale * shownTall / tall)));
+            if (hidden(at.x, at.y + e.getBbHeight() * 0.6, at.z)) continue;
+            all.add(new Figure(e, s[0], s[1], tall, map.nearness(at.x, at.y, at.z), (float) map.scale));
         }
         all.sort(Comparator.comparingDouble(Figure::near));
         shown = all;
         if (all.isEmpty()) return;
-        double here = near(map.centreX, map.middle(), map.centreZ, sin, cos);
-        pen.over();
         int from = Math.max(0, all.size() - Pen.FIGURES);
         for (int i = 0; i < all.size(); i++) {
             Figure f = all.get(i);
             Entity e = f.entity;
-            if (i < from || DOTS.contains(e.getType())) {
-                dot(pen, f);
+            if (f.tall < LEAST || i < from || DOTS.contains(e.getType())) {
+                dots.add(f);
                 continue;
             }
             try {
-                pen.entity(e, f.x, f.y, DioramaScreen.clamp((f.near - here) * map.scale, -6000, 6000), f.scale, map.yaw, map.tilt, f.tall, partial);
+                pen.entity(e, f.x, f.y, DioramaScreen.clamp(f.near * map.scale * DioramaScreen.DEPTH, -900, 900), f.scale, map.yaw, map.tilt, f.tall, partial);
             } catch (Throwable strange) { // it only works in the world, or asks for something that is not there
                 DOTS.add(e.getType());
                 Forkioama.LOG.info("{} cannot be drawn on a map, it gets a dot", e.getType(), strange);
             }
         }
-        pen.over();
     }
 
-    /** How high a player stands there, 0 when only his face is shown. */
-    int tall(Player p) {
+    /** Those one could not make out, or that cannot be drawn. */
+    void dots(Pen pen) {
+        for (Figure f : dots) dot(pen, f);
+        for (Figure f : shown) { // small ones that are drawn, but hard to tell apart: whose side they are on, over their heads
+            int side = f.tall > 26 || dots.contains(f) ? NEUTRAL : side(f.entity);
+            if (side == NEUTRAL || f.entity instanceof Player) continue;
+            int x = (int) Math.round(f.x);
+            int y = (int) Math.round(f.y - f.tall) - 4;
+            pen.fill(x - 2, y - 2, x + 2, y + 2, 0xFF101010);
+            pen.fill(x - 1, y - 1, x + 1, y + 1, side);
+        }
+    }
+
+    /** How high somebody stands there, 0 when he is not drawn. */
+    int tall(Entity p) {
         for (Figure f : shown) if (f.entity == p) return (int) Math.round(f.tall);
         return 0;
     }
@@ -87,20 +102,32 @@ final class Figures {
     private void dot(Pen pen, Figure f) {
         int x = (int) Math.round(f.x);
         int y = (int) Math.round(f.y);
+        if (f.tall < 1.2) { // from very far
+            pen.fill(x, y - 1, x + 1, y, side(f.entity));
+            return;
+        }
         pen.fill(x - 2, y - 4, x + 3, y + 1, 0xFF101010);
-        pen.fill(x - 1, y - 3, x + 2, y, f.entity instanceof LivingEntity ? 0xFFE8C84A : 0xFFB8B8B8);
+        pen.fill(x - 1, y - 3, x + 2, y, side(f.entity));
     }
 
-    /** How near to the one who looks. */
-    private double near(double x, double y, double z, double sin, double cos) {
-        return y * sin - (x * Math.sin(map.yaw) - z * Math.cos(map.yaw)) * cos;
+    private static final int FOE = 0xFFE5402E;
+    private static final int FRIEND = 0xFFE8C84A;
+    private static final int NEUTRAL = 0xFFD0D0D0;
+
+    /** Red for those who mean harm, yellow for one's own side, grey for everybody else. A vehicle is on the side of whoever sits in it. */
+    private static int side(Entity e) {
+        Player me = Minecraft.getInstance().player;
+        if (me == null) return NEUTRAL;
+        if (!(e instanceof LivingEntity) && !e.getPassengers().isEmpty()) e = e.getPassengers().get(0);
+        if (e == me || me.isAlliedTo(e) || e instanceof TamableAnimal t && t.isOwnedBy(me)) return FRIEND;
+        return e instanceof Enemy || e instanceof Mob m && m.isAggressive() ? FOE : NEUTRAL;
     }
 
     /** Is there a hill before it? */
-    private boolean hidden(double x, double y, double z, double sin, double cos) {
+    private boolean hidden(double x, double y, double z) {
         double[] s = map.screenAt(x, y, z);
         int[] ground = s == null ? null : map.groundAt(s[0], s[1]);
-        return ground != null && near(ground[0] + 0.5, ground[1] + 1, ground[2] + 0.5, sin, cos) > near(x, y, z, sin, cos) + 3;
+        return ground != null && map.nearness(ground[0] + 0.5, ground[1] + 1, ground[2] + 0.5) > map.nearness(x, y, z) + 3;
     }
 
     /** The one under the mouse, the nearest first. */

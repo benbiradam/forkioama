@@ -9,7 +9,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * What other mods may use. Client side only.
  *
  * <p>For more than pins, extend the screen DioramaScreen in the package {@code client}: it has a hook for drawing on top, one for clicks on the ground, and
- * {@code screenAt} to find a place in the world on the screen.
+ * {@code screenAt} to find a place in the world on the screen. With {@code setGroundPainter} there the ground near by can be drawn in another way.
  */
 public final class ForkioamaApi {
     private static final List<PinSource> SOURCES = new CopyOnWriteArrayList<>();

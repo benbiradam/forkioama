@@ -1,6 +1,7 @@
 package io.github.benbiradam.forkioama.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import io.github.benbiradam.forkioama.Forkioama;
 import io.github.benbiradam.forkioama.api.ForkioamaApi;
 import io.github.benbiradam.forkioama.api.Pin;
 import io.github.benbiradam.forkioama.core.Relief;
@@ -27,6 +28,11 @@ import net.minecraft.world.phys.Vec3;
 public class DioramaScreen extends MapScreen {
     private static final int TABLE = 0xFF24201E; // 0xAABBGGRR
     private static final int MOST_POINTS = 1_000_000;
+    /** Points of the screen to a block, from the farthest look to the nearest. */
+    private static final double FARTHEST = 0.03;
+    private static final double NEAREST = 24;
+    /** Points of depth to a point of the screen: a wide map lies in full between what the game cuts off before a screen and behind it. */
+    public static final float DEPTH = 0.1f;
 
     // where one looked last time, so that the map opens as it was closed
     private static double lastYaw = Math.toRadians(25);
@@ -85,7 +91,7 @@ public class DioramaScreen extends MapScreen {
         this.flat = flat;
         centreX = x;
         centreZ = z;
-        if (across > 0) scale = clamp(across, 0.11, 9);
+        if (across > 0) scale = clamp(across, FARTHEST, NEAREST);
     }
 
     protected DioramaScreen(Component title) {
@@ -95,6 +101,13 @@ public class DioramaScreen extends MapScreen {
             centreX = me.getX();
             centreZ = me.getZ();
         }
+    }
+
+    private static volatile GroundPainter painter;
+
+    /** Draws the ground near by instead of the relief, on every map of this kind. There can be one; the last one counts, null takes it away. */
+    public static void setGroundPainter(GroundPainter to) {
+        painter = to;
     }
 
     // ---- for those who build on it -----------------------------------------------------------------------------------------------------
@@ -123,8 +136,13 @@ public class DioramaScreen extends MapScreen {
         if (me == null) return "";
         double dx = x + 0.5 - me.getX();
         double dz = z + 0.5 - me.getZ();
-        String at = y == Relief.UNKNOWN ? I18nText.of("screen.forkioama.at_unknown", x, z) : I18nText.of("screen.forkioama.at", x, y, z);
+        String at = y == Relief.UNKNOWN ? I18nText.of("screen.forkioama.at_unknown", x, z) : I18nText.of("screen.forkioama.at", x, guessed(x, z) ? "~" + y : String.valueOf(y), z);
         return at + "   " + I18nText.of("screen.forkioama.distance", Math.round(Math.sqrt(dx * dx + dz * dz)), compass(dx, dz));
+    }
+
+    private boolean guessed(int x, int z) {
+        Relief r = shown;
+        return r != null && r.guessedAt(x, z);
     }
 
     /** Pins to show; by default those of every source. */
@@ -155,6 +173,30 @@ public class DioramaScreen extends MapScreen {
         return r == null ? Relief.UNKNOWN : r.heightAt(x, z);
     }
 
+    /** Turn and tilt in radians, points of the screen to a block, and how much steeper than life the hills are. */
+    public record View(double yaw, double tilt, double scale, double steep) {}
+
+    /** How one looks at it now. */
+    public final View view() {
+        return new View(yaw, tilt, scale, steep());
+    }
+
+    /** The place in the middle of the screen, on the ground. */
+    public final Vec3 middleAt() {
+        return new Vec3(centreX, middle(), centreZ);
+    }
+
+    /** How near a place is to the one who looks, in blocks, against the middle of the screen. */
+    public final double nearness(double x, double y, double z) {
+        return (y - middle()) * steep() * Math.sin(tilt) - ((x - centreX) * Math.sin(yaw) - (z - centreZ) * Math.cos(yaw)) * Math.cos(tilt);
+    }
+
+    /** Near by everything is as high as it is; from far away hills would look flat. */
+    private double steep() {
+        double k = clamp((scale - 1.2) / 1.8, 0, 1);
+        return Settings.EXAGGERATION.get() + (1 - Settings.EXAGGERATION.get()) * k;
+    }
+
     double middle() {
         return Double.isNaN(middle) ? 64 : middle;
     }
@@ -176,7 +218,7 @@ public class DioramaScreen extends MapScreen {
 
     private int step() {
         int step = 1;
-        while (step < 16 && scale * step < 1.6) step *= 2;
+        while (step < 64 && scale * step < 1.6) step *= 2;
         return step;
     }
 
@@ -203,7 +245,6 @@ public class DioramaScreen extends MapScreen {
         Relief into = spare;
         into.shadows = Settings.SHADOWS.get();
         into.contours = Settings.CONTOURS.get();
-        into.exaggeration = Settings.EXAGGERATION.get();
         Ground.fill(into, askedX, askedZ, step, good -> {
             if (good) ready = into;
             else filling = false; // asked again in two seconds
@@ -233,6 +274,7 @@ public class DioramaScreen extends MapScreen {
             r.middleX = (centreX - r.originX) / r.step;
             r.middleZ = (centreZ - r.originZ) / r.step;
             r.middleHeight = middle;
+            r.exaggeration = steep();
             int w = width * fine;
             int h = tall() * fine;
             r.draw(w, h, TABLE);
@@ -281,9 +323,15 @@ public class DioramaScreen extends MapScreen {
     protected void paint(Pen pen, int mouseX, int mouseY, float partial) {
         mouseAtX = mouseX;
         mouseAtY = mouseY;
+        Ground.watched = System.nanoTime();
         relief(pen);
         if (shown != null) {
+            boolean ground = painted(pen, partial);
+            if (!ground) pen.over();
             figures.draw(pen, partial);
+            air(pen, partial);
+            pen.over();
+            figures.dots(pen);
             people(pen, partial);
             if (pinsIn-- <= 0) {
                 pins = pins();
@@ -307,6 +355,33 @@ public class DioramaScreen extends MapScreen {
                 pen.middle(line, width / 2, tall() - 16, 0xFFFFFF);
             }
         }
+    }
+
+    /** Real blocks near by, when another mod can draw them. */
+    private boolean painted(Pen pen, float partial) {
+        GroundPainter who = painter;
+        if (who == null) return false;
+        try {
+            return who.paint(this, pen, partial);
+        } catch (RuntimeException | LinkageError e) {
+            broken(who, e);
+            return false;
+        }
+    }
+
+    private void air(Pen pen, float partial) {
+        GroundPainter who = painter;
+        if (who == null) return;
+        try {
+            who.over(this, pen, partial);
+        } catch (RuntimeException | LinkageError e) {
+            broken(who, e);
+        }
+    }
+
+    private static void broken(GroundPainter who, Throwable e) {
+        Forkioama.LOG.warn("{} draws no ground from now on", who.getClass().getName(), e);
+        painter = null;
     }
 
     /** A pin's name, how far it is and who it comes from. */
@@ -411,7 +486,7 @@ public class DioramaScreen extends MapScreen {
                 double[] q = screenAt(at.x - Math.sin(look) * i / scale, at.y, at.z + Math.cos(look) * i / scale);
                 pen.fill((int) Math.round(q[0]), (int) Math.round(q[1]), (int) Math.round(q[0]) + 1, (int) Math.round(q[1]) + 1, 0xFFFFFFFF);
             }
-            y -= figures.tall(p);
+            y -= figures.tall(p.getRootVehicle());
             pen.fill(x, y - 8, x + 1, y, 0xFF101010);
             pen.fill(x - 5, y - 18, x + 6, y - 7, p == mc.player ? 0xFFFFFFFF : 0xFF101010);
             pen.face(p, x - 4, y - 17, 9);
@@ -437,7 +512,7 @@ public class DioramaScreen extends MapScreen {
     /** How long a hundred blocks, or whatever fits, are across the screen. */
     private void bar(Pen pen) {
         int blocks = 1;
-        for (int b : new int[] {5, 10, 20, 50, 100, 200, 500, 1000, 2000}) if (b * scale <= 90) blocks = b;
+        for (int b : new int[] {1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000}) if (b * scale <= 90) blocks = b;
         int w = Math.max(1, (int) Math.round(blocks * scale));
         int x = width - 12 - w;
         int y = tall() - 12;
@@ -540,7 +615,7 @@ public class DioramaScreen extends MapScreen {
     protected boolean wheel(double x, double y, double way) {
         int[] under = groundAt(x, y);
         double before = scale;
-        scale = clamp(scale * Math.pow(1.22, way), 0.11, 9);
+        scale = clamp(scale * Math.pow(1.22, way), FARTHEST, NEAREST);
         if (under != null) { // what is under the mouse stays there
             double k = 1 - before / scale;
             centreX += (under[0] - centreX) * k;

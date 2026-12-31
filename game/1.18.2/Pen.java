@@ -86,7 +86,7 @@ public final class Pen {
         own.last().pose().load(game.last().pose());
         own.last().normal().load(game.last().normal());
         own.translate(x, y, z);
-        own.mulPoseMatrix(Matrix4f.createScaleMatrix(scale, scale, -scale));
+        own.mulPoseMatrix(Matrix4f.createScaleMatrix(scale, scale, -scale * DioramaScreen.DEPTH));
         Quaternion turn = turn(yaw, tilt);
         own.mulPose(turn);
         EntityRenderDispatcher all = Minecraft.getInstance().getEntityRenderDispatcher();

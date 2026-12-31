@@ -18,10 +18,12 @@ public final class Relief {
     /** Height of a cell nobody has seen yet. */
     public static final int UNKNOWN = Integer.MIN_VALUE;
 
-    /** Height of every cell in blocks, row by row from the north-west corner. */
+    /** The highest block of every cell, row by row from the north-west corner. One stands on top of it, a block higher. */
     public final int[] height = new int[N * N];
     /** Colour of every cell, 0xRRGGBB. */
     public final int[] colour = new int[N * N];
+    /** Cells whose height is not known but worked out from the ground about them, see {@link #settle}. */
+    public final boolean[] guessed = new boolean[N * N];
     private final int[] lit = new int[N * N];
 
     /** Blocks to a cell, and the block of the north-west corner. */
@@ -70,6 +72,76 @@ public final class Relief {
         return highest;
     }
 
+    /**
+     * Gives the {@link #guessed} cells a height: that of the known ground about them, softly carried on. What looks like water lies at the level of the sea at most.
+     */
+    public void settle(int sea) {
+        boolean any = false;
+        for (boolean b : guessed) any |= b;
+        if (!any) return;
+        int levels = Integer.numberOfTrailingZeros(N) + 1;
+        float[][] sum = new float[levels][];
+        float[][] many = new float[levels][];
+        sum[0] = new float[N * N];
+        many[0] = new float[N * N];
+        for (int i = 0; i < N * N; i++) {
+            if (guessed[i] || height[i] == UNKNOWN) continue;
+            sum[0][i] = height[i];
+            many[0][i] = 1;
+        }
+        for (int l = 1, n = N / 2; l < levels; l++, n /= 2) {
+            sum[l] = new float[n * n];
+            many[l] = new float[n * n];
+            for (int i = 0; i < n * n; i++) {
+                int z = i / n * 2;
+                int x = i % n * 2;
+                for (int k = 0; k < 4; k++) {
+                    int from = (z + k / 2) * n * 2 + x + k % 2;
+                    sum[l][i] += sum[l - 1][from];
+                    many[l][i] += many[l - 1][from];
+                }
+            }
+        }
+        float[] above = {many[levels - 1][0] > 0 ? sum[levels - 1][0] / many[levels - 1][0] : sea};
+        for (int l = levels - 2, n = 2; l >= 0; l--, n *= 2) {
+            float[] here = new float[n * n];
+            for (int i = 0; i < n * n; i++) {
+                float x = (i % n + 0.5f) / 2 - 0.5f;
+                float z = (i / n + 0.5f) / 2 - 0.5f;
+                float soft = between(above, n / 2, x, z);
+                float full = l == 0 ? 1 : 1 << 2 * l;
+                float k = many[l][i] / full; // how much of this square is known
+                here[i] = many[l][i] > 0 ? soft + (sum[l][i] / many[l][i] - soft) * Math.min(1, k * 2) : soft;
+            }
+            above = here;
+        }
+        for (int i = 0; i < N * N; i++) {
+            if (!guessed[i]) continue;
+            int c = colour[i];
+            boolean water = (c & 255) > (c >> 16 & 255) * 1.35 && (c & 255) > (c >> 8 & 255);
+            height[i] = water ? Math.min(sea, Math.round(above[i])) : Math.round(above[i]);
+        }
+    }
+
+    private static float between(float[] of, int n, float x, float z) {
+        int x0 = (int) Math.floor(x);
+        int z0 = (int) Math.floor(z);
+        float fx = x - x0;
+        float fz = z - z0;
+        int xa = Math.max(0, x0);
+        int xb = Math.min(n - 1, x0 + 1);
+        int za = Math.max(0, z0) * n;
+        int zb = Math.min(n - 1, z0 + 1) * n;
+        return (of[za + xa] * (1 - fx) + of[za + xb] * fx) * (1 - fz) + (of[zb + xa] * (1 - fx) + of[zb + xb] * fx) * fz;
+    }
+
+    /** Whether the height at a block is only worked out from the ground about it. */
+    public boolean guessedAt(double worldX, double worldZ) {
+        int x = Math.floorDiv((int) Math.floor(worldX) - originX, step);
+        int z = Math.floorDiv((int) Math.floor(worldZ) - originZ, step);
+        return x >= 0 && z >= 0 && x < N && z < N && guessed[z * N + x];
+    }
+
     /** Works out sun, shadow and height lines. Call it when heights or colours have changed. */
     public void light() {
         lowest = Integer.MAX_VALUE;
@@ -81,7 +153,7 @@ public final class Relief {
         }
         if (lowest == Integer.MAX_VALUE) lowest = highest = 62;
         float[] shadow = new float[N * N]; // how high the shadow of what stands north-west of it reaches over each cell
-        int every = step <= 2 ? 10 : step <= 4 ? 20 : 50;
+        int every = step <= 2 ? 10 : step <= 4 ? 20 : step <= 16 ? 50 : 100;
         for (int z = 0; z < N; z++) {
             for (int x = 0; x < N; x++) {
                 int i = z * N + x;
@@ -162,12 +234,12 @@ public final class Relief {
             int y = height[i];
             double top = y == UNKNOWN ? lowest : y;
             double row = centre + d * v.away;
-            int head = (int) Math.floor(row + (top - middleHeight) * v.up);
+            int head = (int) Math.floor(row + (top + 1 - middleHeight) * v.up);
             if (before < 0) {
                 edge(px, i, x, z, y, top, row, head, flank ? 0.78 : 0.62, v);
                 done = Math.max(done, head - 1);
             } else {
-                int foot = (int) Math.floor(row + (last - middleHeight) * v.up);
+                int foot = (int) Math.floor(row + (last + 1 - middleHeight) * v.up);
                 boolean wall = top > last && before != i;
                 int face = wall ? abgr(shade(colour[i], fromTheSide(before, x, z, y, startX + d * v.sin, startZ - d * v.cos, v) ? 0.60 : 0.74)) : 0;
                 int light = abgr(lit[i]);

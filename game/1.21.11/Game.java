@@ -50,6 +50,11 @@ final class Game {
         return level.dimension().identifier().toString();
     }
 
+    /** How many chunks one sees. */
+    static int view() {
+        return Minecraft.getInstance().options.getEffectiveRenderDistance();
+    }
+
     static int bottom(LevelHeightAccessor level) {
         return level.getMinY();
     }

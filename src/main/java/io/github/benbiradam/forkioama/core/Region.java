@@ -22,8 +22,6 @@ public final class Region {
     private final short[] height = new short[SIZE * SIZE];
     private final int[] colour = new int[SIZE * SIZE];
     private boolean changed;
-    /** Whether everybody else who may know this ground has been asked since it was loaded. Not saved. */
-    public volatile boolean asked;
 
     public Region() {
         Arrays.fill(height, NONE);

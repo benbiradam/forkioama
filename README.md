@@ -10,14 +10,15 @@ A relief map for Minecraft: the ground you have seen, as a model on a table. Tur
 
 Questions, ideas, pictures of your own world: [Discord](https://discord.gg/43WDT2afFk).
 
-**Status: beta (0.12).** The build looks up everything the mod uses in all 32 versions of the game, but it has hardly been played with yet, least of all with the oldest and the newest. If something is off, please [say so](https://github.com/benbiradam/forkioama/issues) or come to the Discord, with your `latest.log`.
+**Status: beta (0.13).** The build looks up everything the mod uses in all 32 versions of the game, but it has hardly been played with yet, least of all with the oldest and the newest. If something is off, please [say so](https://github.com/benbiradam/forkioama/issues) or come to the Discord, with your `latest.log`.
 
 ## What it does
 
 - Shows the ground around you as a solid piece with hills, water, height lines and shadows. Works without any other map mod.
 - Remembers where you have been, for every world and dimension, in the folder `forkioama` of the game.
 - Blocks have the colour of their own pictures, so those of other mods and of your resource pack look right, too.
-- Animals, monsters, players, vehicles and whatever other mods add stand on it as small figures, each drawn by its own renderer.
+- Animals, monsters, players, vehicles and whatever other mods add stand on it as small figures, each drawn by its own renderer and as large as the ground it stands on. From far away they are dots: red for those who mean harm, yellow for your own side.
+- Goes out until a whole landscape of sixteen kilometres lies on the table, and in until one sees single blocks.
 - Works together with **JourneyMap** and **Xaero's** mods, see below.
 - In single player it also shows the ground that is saved with the world.
 - Pins of your own, the ground between you and a place from the side, and whether you could see it from where you stand.
@@ -27,7 +28,7 @@ Questions, ideas, pictures of your own world: [Discord](https://discord.gg/43WDT
 
 | | what Forkioama takes from it | read from |
 |---|---|---|
-| JourneyMap 5 and 6 | waypoints; the day map, laid flat because it has no heights, where nothing better is known | `journeymap/data` |
+| JourneyMap 5 and 6 | waypoints; the day map where nothing better is known; it has no heights, so they are carried on from the ground about it and marked with ~ | `journeymap/data` |
 | Xaero's Minimap | waypoints, with their colours and the places where you died | `xaero/minimap` |
 | Xaero's World Map | the ground with its real heights, water and biomes, on servers | `xaero/world-map` |
 
@@ -80,6 +81,11 @@ class TargetScreen extends DioramaScreen {
         double[] at = screenAt(x, y, z); // a place in the world on the screen
     }
 }
+```
+
+```java
+// draw the ground near by in a way of your own, on top of the relief: with its real blocks, for example
+DioramaScreen.setGroundPainter((map, pen, partial) -> { ...; return true; });
 ```
 
 `api` is the same for every game. The screens are in `io.github.benbiradam.forkioama.client` for Forge 1.20.1, and for the others in a package of their own, such as `io.github.benbiradam.forkioama.on.fabric_1_21_1.client`: the file `builds.txt` in the jar tells which is which.
