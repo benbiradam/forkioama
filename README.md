@@ -24,7 +24,7 @@ Minecraft 1.20.1 with Forge 47 or newer. Take the jar from the [releases](https:
 
 | | |
 |---|---|
-| `N` | open and close (change it under Controls) |
+| `F9` | open and close (change it under Controls) |
 | Drag | move |
 | Right drag | turn and tilt |
 | Wheel | see more or less |

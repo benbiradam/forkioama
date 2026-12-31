@@ -17,7 +17,7 @@ import org.lwjgl.glfw.GLFW;
 
 /** Everything that happens on the player's side. */
 public final class ClientSetup {
-    static final KeyMapping OPEN = new KeyMapping("key.forkioama.open", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_N, "key.categories.forkioama");
+    static final KeyMapping OPEN = new KeyMapping("key.forkioama.open", KeyConflictContext.IN_GAME, InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F9, "key.categories.forkioama");
 
     private ClientSetup() {}
 
