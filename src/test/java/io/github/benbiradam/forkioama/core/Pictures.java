@@ -25,7 +25,7 @@ public final class Pictures {
     public static void main(String[] a) throws Exception {
         File docs = new File(a.length > 0 ? a[0] : "docs");
         File resources = new File(a.length > 1 ? a[1] : "src/main/resources");
-        BufferedImage photo = country(1920, 1080, 3.95, 1, 2, 126, 124, 93);
+        BufferedImage photo = country(1920, 1080, 3.7, 1, 2, 126, 124, 100);
         ImageIO.write(photo, "png", new File(docs, "photo.png"));
         ImageIO.write(thumbnail(), "png", new File(docs, "thumbnail.png"));
         BufferedImage logo = logo(1024);
