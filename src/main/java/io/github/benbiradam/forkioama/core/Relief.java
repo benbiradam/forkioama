@@ -169,7 +169,7 @@ public final class Relief {
             } else {
                 int foot = (int) Math.floor(row + (last - middleHeight) * v.up);
                 boolean wall = top > last && before != i;
-                int face = wall ? abgr(shade(colour[i], before % N != x ? 0.60 : 0.74)) : 0;
+                int face = wall ? abgr(shade(colour[i], fromTheSide(before, x, z, y, startX + d * v.sin, startZ - d * v.cos, v) ? 0.60 : 0.74)) : 0;
                 int light = abgr(lit[i]);
                 int end = Math.min(head, depth - 1);
                 for (int q = Math.max(0, done + 1); q <= end; q++) dot(px, q, wall && q >= foot && q < head ? face : light, i);
@@ -178,6 +178,16 @@ public final class Relief {
             last = top;
             before = i;
         }
+    }
+
+    /** Which side of a wall is seen: the one across x or the one across z. When a stride went over a corner, the cell in between tells. */
+    private boolean fromTheSide(int before, int x, int z, int y, double atX, double atZ, View v) {
+        int oldX = before % N;
+        int oldZ = before / N;
+        if (oldX == x || oldZ == z) return oldX != x;
+        boolean xFirst = (v.sin > 0 ? atX - x : x + 1 - atX) / Math.abs(v.sin) > (v.cos > 0 ? z + 1 - atZ : atZ - z) / Math.abs(v.cos);
+        boolean stoodThere = (xFirst ? height[oldZ * N + x] : height[z * N + oldX]) >= y;
+        return xFirst == stoodThere;
     }
 
     /** The cut: a skin of what grows there, earth, stone, and the board under it. */

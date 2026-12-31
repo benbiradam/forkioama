@@ -67,6 +67,33 @@ class ReliefTest {
         assertEquals(160, seen[1]);
     }
 
+    /** Seen exactly over a corner, each side of a block has to be of one colour, without stripes. */
+    @Test
+    void aWallHasTwoSidesAndNoStripes() {
+        Relief r = new Relief();
+        r.shadows = false;
+        r.contours = false;
+        r.exaggeration = 1;
+        java.util.Arrays.fill(r.height, 60);
+        java.util.Arrays.fill(r.colour, 0x808080);
+        for (int z = 112; z < 144; z++) for (int x = 112; x < 144; x++) r.height[z * Relief.N + x] = 92;
+        r.light();
+        r.yaw = Math.toRadians(45);
+        r.zoom = 3;
+        r.middleHeight = 60;
+        r.draw(300, 300, 0);
+        double[] corner = r.project(112, 76, 144);
+        java.util.Set<Integer> left = new java.util.HashSet<>();
+        java.util.Set<Integer> right = new java.util.HashSet<>();
+        for (int i = 6; i < 50; i++) {
+            left.add(r.pixels()[(int) (corner[1] - i * 0.6) * 300 + (int) corner[0] - i]);
+            right.add(r.pixels()[(int) (corner[1] - i * 0.6) * 300 + (int) corner[0] + i]);
+        }
+        assertEquals(1, left.size());
+        assertEquals(1, right.size());
+        assertFalse(left.containsAll(right));
+    }
+
     @Test
     void besideThePieceIsNothing() {
         Relief r = hills(1);

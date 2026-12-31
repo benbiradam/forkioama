@@ -48,3 +48,11 @@ tasks.named('jar', Jar) {
 
 tasks.named('test', Test) { useJUnitPlatform() }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 17 }
+
+// photo, thumbnail and logo, drawn by the relief engine itself
+tasks.register('pictures', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.benbiradam.forkioama.core.Pictures'
+    args 'docs', 'src/main/resources'
+    systemProperty 'java.awt.headless', 'true'
+}

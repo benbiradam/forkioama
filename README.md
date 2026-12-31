@@ -1,10 +1,14 @@
+<img src="docs/logo.png" width="112" align="right" alt="A fork standing in a small piece of country">
+
 # Forkioama
 
 A relief map for Minecraft 1.20.1 (Forge): the ground you have seen, as a model on a table. Turn it, tilt it, look behind the hills.
 
-![The relief engine drawing made-up country](docs/relief.png)
+![The relief engine drawing made-up country](docs/photo.png)
 
-*Drawn by the relief engine from made-up country, not a screenshot of the game.*
+*Drawn by the mod's relief engine from made-up country, not a screenshot of the game.*
+
+Questions, ideas, pictures of your own world: [Discord](https://discord.gg/43WDT2afFk).
 
 **Status: first beta (0.9).** It builds against Forge 47.3.0 and its tests pass on every push, but it has hardly been played with yet, and not at all beside every version of the other map mods. If something is off, please [say so](https://github.com/benbiradam/forkioama/issues), with your `latest.log`.
 
@@ -67,9 +71,11 @@ gradle build
 
 The jar is in `build/libs`. Every push is also built on GitHub, see *Actions*.
 
+The pictures in `docs` come out of the engine as well: `gradle pictures`.
+
 ## Help is welcome
 
-Bugs and ideas go into the [issues](https://github.com/benbiradam/forkioama/issues). For a change, see [CONTRIBUTING.md](CONTRIBUTING.md).
+Bugs and ideas go into the [issues](https://github.com/benbiradam/forkioama/issues) or onto the [Discord](https://discord.gg/43WDT2afFk). For a change, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
