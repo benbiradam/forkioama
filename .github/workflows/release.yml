@@ -23,6 +23,10 @@ jobs:
       - name: The tag has to be the version of the mod
         run: grep -qx "mod_version=${GITHUB_REF_NAME#v}" gradle.properties
       - run: gradle build --stacktrace
-      - run: gh release create "$GITHUB_REF_NAME" build/libs/*.jar --title "Forkioama ${GITHUB_REF_NAME#v}" --generate-notes $(case "$GITHUB_REF_NAME" in v0.*) echo --prerelease;; esac)
+      - name: Release
+        run: |
+          pre=""
+          if [[ "$GITHUB_REF_NAME" == v0.* ]]; then pre="--prerelease"; fi
+          gh release create "$GITHUB_REF_NAME" build/libs/*.jar --title "Forkioama ${GITHUB_REF_NAME#v}" --generate-notes $pre
         env:
           GH_TOKEN: ${{ github.token }}
