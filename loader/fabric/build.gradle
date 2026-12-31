@@ -1,0 +1,17 @@
+plugins {
+    id 'java-library'
+    id 'fabric-loom' version '1.11.8'
+}
+apply from: rootProject.file('loader/common.gradle')
+
+dependencies {
+    minecraft "com.mojang:minecraft:${minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}"
+}
+
+tasks.register('toJars', Copy) {
+    from tasks.named('remapJar').flatMap { it.archiveFile }
+    into rootProject.layout.buildDirectory.dir('jars')
+}

@@ -1,0 +1,22 @@
+plugins { id 'java' }
+
+java { toolchain.languageVersion = JavaLanguageVersion.of(17) }
+repositories { mavenCentral() }
+sourceSets.main.java.include '**/core/**' // the rest needs the game
+sourceSets.main.resources.srcDirs = []
+
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
+}
+
+tasks.named('test', Test) { useJUnitPlatform() }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 17 }
+
+// photo, thumbnail and logo, drawn by the relief engine itself
+tasks.register('pictures', JavaExec) {
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'io.github.benbiradam.forkioama.core.Pictures'
+    args rootProject.file('docs'), file('src/main/resources')
+    systemProperty 'java.awt.headless', 'true'
+}

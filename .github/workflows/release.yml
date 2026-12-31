@@ -1,42 +1,32 @@
 name: release
 
-# Actions > release > Run workflow: makes the tag and the release for the version that stands in gradle.properties
+# Actions > release > Run workflow: makes the tag and the release for the version that stands in gradle.properties, with all jars
 on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
   release:
+    needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/download-artifact@v5
         with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v5
-        with:
-          gradle-version: '8.8'
-      - name: Build and test
-        run: |
-          # the servers with the game's libraries are busy at times: they ask to come back later or do not find a file they have
-          fresh=""
-          for try in 1 2 3; do
-            if gradle build --stacktrace $fresh 2>&1 | tee build.log; then exit 0; fi
-            grep -q "Could not \(GET\|find\|resolve\)\|Read timed out" build.log || break
-            fresh="--refresh-dependencies"
-            sleep $((try * 40))
-          done
-          echo "::error::$(grep -A6 'What went wrong' build.log | tr '\n' ' ' | cut -c1-600)"
-          exit 1
-        shell: bash -eo pipefail {0}
+          path: jars
+          merge-multiple: true
       - name: Release
         run: |
           version=$(sed -n 's/^mod_version=//p' gradle.properties)
           pre=""
           if [[ "$version" == 0.* ]]; then pre="--prerelease"; fi
-          gh release create "v$version" build/libs/*.jar --target "$GITHUB_SHA" --title "Forkioama $version" --generate-notes $pre
+          gh release create "v$version" jars/*.jar --target "$GITHUB_SHA" --title "Forkioama $version" --generate-notes $pre
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,58 +1,6 @@
-plugins {
-    id 'java-library'
-    id 'maven-publish'
-    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
+// The jars of all targets end up in build/jars
+tasks.register('jars') {
+    group = 'build'
+    dependsOn subprojects.findAll { it.name != 'core' }.collect { "$it.path:toJars" }
 }
-
-group = 'io.github.benbiradam'
-version = mod_version
-base { archivesName = "forkioama-${minecraft_version}" }
-
-java {
-    toolchain.languageVersion = JavaLanguageVersion.of(17)
-    withSourcesJar()
-}
-
-minecraft {
-    mappings channel: 'official', version: minecraft_version
-    copyIdeResources = true
-    runs {
-        configureEach {
-            workingDirectory project.file('run')
-            property 'forge.logging.console.level', 'info'
-            mods { forkioama { source sourceSets.main } }
-        }
-        client {}
-        server { args '--nogui' }
-    }
-}
-
-repositories {
-    mavenCentral()
-}
-
-dependencies {
-    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
-    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.2'
-}
-
-tasks.named('jar', Jar) {
-    manifest {
-        attributes(['Specification-Title': 'forkioama', 'Specification-Vendor': 'Ezw1n', 'Specification-Version': '1',
-                    'Implementation-Title': 'forkioama', 'Implementation-Version': project.version, 'Implementation-Vendor': 'Ezw1n'])
-    }
-    from 'LICENSE'
-    finalizedBy 'reobfJar'
-}
-
-tasks.named('test', Test) { useJUnitPlatform() }
-tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 17 }
-
-// photo, thumbnail and logo, drawn by the relief engine itself
-tasks.register('pictures', JavaExec) {
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'io.github.benbiradam.forkioama.core.Pictures'
-    args 'docs', 'src/main/resources'
-    systemProperty 'java.awt.headless', 'true'
-}
+tasks.register('clean', Delete) { delete layout.buildDirectory }

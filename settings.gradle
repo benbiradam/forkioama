@@ -2,7 +2,23 @@ pluginManagement {
     repositories {
         gradlePluginPortal()
         maven { url = 'https://maven.minecraftforge.net/' }
+        maven { url = 'https://maven.neoforged.net/releases/' }
+        maven { url = 'https://maven.fabricmc.net/' }
     }
 }
 
 rootProject.name = 'forkioama'
+
+// what does not need the game, with the tests
+include 'core'
+project(':core').projectDir = file('shared')
+
+// one project for each jar: its versions stand in targets/<name>/gradle.properties, how it is built in loader/<loader>/build.gradle.
+// gradle build -Ponly=fabric-1.21.1 leaves the others alone
+def only = gradle.startParameter.projectProperties['only']
+file('targets').listFiles().findAll { it.directory }*.name.sort().each { name ->
+    if (only != null && !(name in only.split(','))) return
+    include name
+    project(":$name").projectDir = file("targets/$name")
+    project(":$name").buildFileName = "../../loader/${name.substring(0, name.indexOf('-'))}/build.gradle"
+}

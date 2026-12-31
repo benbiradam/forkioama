@@ -1,0 +1,34 @@
+plugins {
+    id 'java-library'
+    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
+}
+apply from: rootProject.file('loader/common.gradle')
+
+minecraft {
+    mappings channel: 'official', version: minecraft_version
+    reobf = reobf_needed.toBoolean() // since 1.20.6 Forge runs with the game's own names
+    copyIdeResources = true
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            mods { forkioama { source sourceSets.main } }
+        }
+        client {}
+        server { args '--nogui' }
+    }
+}
+
+repositories { mavenCentral() }
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${loader_version}"
+    if (minecraft_version != '1.20.1') implementation('net.sf.jopt-simple:jopt-simple:5.0.4') { version { strictly '5.0.4' } }
+}
+
+if (reobf_needed.toBoolean()) tasks.named('jar', Jar) { finalizedBy 'reobfJar' }
+
+tasks.register('toJars', Copy) {
+    dependsOn 'jar', reobf_needed.toBoolean() ? 'reobfJar' : 'jar'
+    from tasks.named('jar', Jar).flatMap { it.archiveFile }
+    into rootProject.layout.buildDirectory.dir('jars')
+}

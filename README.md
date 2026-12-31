@@ -2,7 +2,7 @@
 
 # Forkioama
 
-A relief map for Minecraft 1.20.1 (Forge): the ground you have seen, as a model on a table. Turn it, tilt it, look behind the hills.
+A relief map for Minecraft: the ground you have seen, as a model on a table. Turn it, tilt it, look behind the hills. For Forge, NeoForge and Fabric.
 
 ![The relief engine drawing made-up country](docs/photo.png)
 
@@ -10,35 +10,57 @@ A relief map for Minecraft 1.20.1 (Forge): the ground you have seen, as a model 
 
 Questions, ideas, pictures of your own world: [Discord](https://discord.gg/43WDT2afFk).
 
-**Status: first beta (0.9).** It builds against Forge 47.3.0 and its tests pass on every push, but it has hardly been played with yet, and not at all beside every version of the other map mods. If something is off, please [say so](https://github.com/benbiradam/forkioama/issues), with your `latest.log`.
+**Status: beta (0.10).** Every jar is built and the tests run on every push, but it has hardly been played with yet: least of all on Fabric, on NeoForge and on 1.21. If something is off, please [say so](https://github.com/benbiradam/forkioama/issues), with your `latest.log`.
 
 ## What it does
 
 - Shows the ground around you as a solid piece with hills, water, height lines and shadows. Works without any other map mod.
 - Remembers where you have been, for every world and dimension, in the folder `forkioama` of the game.
-- With **JourneyMap** it also uses the map pictures that mod has saved, and shows its waypoints. With **Xaero's Minimap** it shows those waypoints. Both are only read, nothing of theirs is changed.
+- Works together with **JourneyMap** and **Xaero's** mods, see below.
+- In single player it also shows the ground that is saved with the world.
 - Pins of your own, the ground between you and a place from the side, and whether you could see it from where you stand.
 - Client side. A server does not need it and does not mind it.
 
+## Beside other map mods
+
+| | what Forkioama takes from it | read from |
+|---|---|---|
+| JourneyMap 5 and 6 | waypoints; the day map, laid flat because it has no heights, where nothing better is known | `journeymap/data` |
+| Xaero's Minimap | waypoints, with their colours and the places where you died | `xaero/minimap` |
+| Xaero's World Map | the ground with its real heights, water and biomes, on servers | `xaero/world-map` |
+
+Their files are only read, never changed, and none of these mods has to be there. Ground you have seen with Forkioama itself comes first, then Xaero's, then the saved world, then JourneyMap's picture. Each of them can be switched off in the settings.
+
 ## Install
 
-Minecraft 1.20.1 with Forge 47 or newer. Take the jar from the [releases](https://github.com/benbiradam/forkioama/releases) and put it into `mods`.
+Take the jar for your game from the [releases](https://github.com/benbiradam/forkioama/releases) and put it into `mods`.
+
+| Minecraft | Forge | NeoForge | Fabric |
+|---|---|---|---|
+| 1.20.1 | `forge-1.20.1` (47 or newer) | `forge-1.20.1`, the same jar | `fabric-1.20.1` |
+| 1.21.1 | `forge-1.21.1` (52 or newer) | `neoforge-1.21.1` (21.1) | `fabric-1.21.1` |
+| 1.21.2 | there is no Forge for 1.21.2 | `neoforge-1.21.2` (21.2) | `fabric-1.21.2` |
+
+Fabric also needs [Fabric API](https://modrinth.com/mod/fabric-api).
 
 ## Keys
 
 | | |
 |---|---|
 | `F9` | open and close (change it under Controls) |
-| Drag | move |
+| Drag, `W` `A` `S` `D`, arrows | move |
 | Right drag | turn and tilt |
 | Wheel | see more or less |
 | Click | put a pin there |
 | `Del` over a pin | take it away |
+| `Tab` | the next pin or waypoint, the nearest first; with `Shift` back |
+| `P` | pins on or off |
 | `H` | the ground between you and the mouse, from the side |
 | `C` | copy the coordinates under the mouse |
 | `R` / `Space` | north up / back to yourself |
+| `F1` | shows or hides the list of keys |
 
-Settings are in `config/forkioama-client.toml`.
+Settings are in `config/forkioama.properties`.
 
 ## For other mods
 
@@ -55,7 +77,7 @@ class TargetScreen extends DioramaScreen {
 }
 ```
 
-The mod may be packed into another one (Forge's jar-in-jar: `META-INF/jarjar/metadata.json`, group `io.github.benbiradam`, artifact `forkioama`). When a player also has it on its own, Forge loads the newer one of the two, once. What is in `api`, and the `protected` and `public` methods of `DioramaScreen`, keep working within 1.x.
+The mod may be packed into another one (jar-in-jar: `META-INF/jarjar/metadata.json`, group `io.github.benbiradam`, artifact `forkioama`). When a player also has it on its own, the newer one of the two is loaded, once. What is in `api`, and the `protected` and `public` methods of `DioramaScreen`, keep working within 1.x.
 
 ## How it is drawn
 
@@ -63,15 +85,22 @@ The mod may be packed into another one (Forge's jar-in-jar: `META-INF/jarjar/met
 
 ## Build
 
-JDK 17, then:
+Gradle 8.14 with JDK 17 and 21, then:
 
 ```
-gradle build
+gradle jars                                    all of them, into build/jars
+gradle :fabric-1.21.1:toJars -Ponly=fabric-1.21.1   just one, which is much quicker
+gradle :core:test -Ponly=core                  the tests, without the game
 ```
 
-The jar is in `build/libs`. Every push is also built on GitHub, see *Actions*.
+| folder | what is in it |
+|---|---|
+| `shared` | nearly everything: `core` (no Minecraft in it), `api`, `client` |
+| `game/<version>` | the few things that are called differently from version to version |
+| `loader/<loader>` | how Forge, NeoForge and Fabric start it, and how its jar is built |
+| `targets/<loader>-<version>` | one for each jar, with its version numbers |
 
-The pictures in `docs` come out of the engine as well: `gradle pictures`.
+Every push is also built on GitHub, see *Actions*. The pictures in `docs` come out of the engine as well: `gradle :core:pictures -Ponly=core`.
 
 ## Help is welcome
 

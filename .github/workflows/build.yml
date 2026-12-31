@@ -4,36 +4,48 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
   build:
+    name: ${{ matrix.target }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [core, forge-1.20.1, fabric-1.20.1, neoforge-1.21.1, forge-1.21.1, fabric-1.21.1, neoforge-1.21.2, fabric-1.21.2]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 17
+          java-version: |
+            17
+            21
       - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '8.8'
-      - name: Build and test
+          gradle-version: '8.14.3'
+      - name: Build
         run: |
+          task=":${{ matrix.target }}:toJars"
+          if [ "${{ matrix.target }}" = core ]; then task=":core:build"; fi
           # the servers with the game's libraries are busy at times: they ask to come back later or do not find a file they have
           fresh=""
-          for try in 1 2 3; do
-            if gradle build --stacktrace $fresh 2>&1 | tee build.log; then exit 0; fi
-            grep -q "Could not \(GET\|find\|resolve\)\|Read timed out" build.log || break
+          for try in 1 2 3 4; do
+            if gradle $task -Ponly=${{ matrix.target }} --stacktrace $fresh 2>&1 | tee build.log; then exit 0; fi
+            grep -q "Could not \(GET\|HEAD\|find\|resolve\)\|Read timed out" build.log || break
             fresh="--refresh-dependencies"
             sleep $((try * 40))
           done
           echo "::error::$(grep -A6 'What went wrong' build.log | tr '\n' ' ' | cut -c1-600)"
           exit 1
         shell: bash -eo pipefail {0}
-      - uses: actions/upload-artifact@v4
+      - if: matrix.target != 'core'
+        uses: actions/upload-artifact@v4
         with:
-          name: forkioama
-          path: build/libs/*.jar
+          name: forkioama-${{ matrix.target }}
+          path: build/jars/*.jar
+          if-no-files-found: error
