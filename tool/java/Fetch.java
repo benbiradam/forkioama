@@ -59,7 +59,7 @@ final class Fetch {
         Files.createDirectories(to.getParent());
         Path part = Files.createTempFile(to.getParent(), "part", "");
         Files.write(part, read(from));
-        Files.move(part, to, StandardCopyOption.REPLACE_EXISTING);
+        Files.move(part, to, StandardCopyOption.ATOMIC_MOVE); // versions share libraries and fetch them at the same time
     }
 
     /** Servers are busy at times and ask to come back later. */

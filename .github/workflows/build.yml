@@ -29,7 +29,7 @@ jobs:
       - name: Build and test
         run: |
           gradle build --stacktrace 2>&1 | tee build.log || {
-            echo "::error::$(grep -m 12 'error:\| in [0-9.]*: \|went wrong' build.log | tr '\n' ' ' | cut -c1-900)"
+            echo "::error::$(grep -m 12 'error:\|Exception in\|Caused by\| in [0-9.]*: \|went wrong' build.log | tr '\n' ' ' | cut -c1-900)"
             exit 1
           }
         shell: bash -eo pipefail {0}
